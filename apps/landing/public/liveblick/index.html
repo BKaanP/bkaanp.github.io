@@ -64,6 +64,9 @@
   #focusPop .chips { display: flex; flex-wrap: wrap; gap: 7px; }
   #focusPop .chips button { border: 1px solid var(--line); background: transparent; border-radius: 16px; padding: 9px 12px; font: 500 13.5px/1 var(--sans); color: var(--ink); }
   #focusPop .chips button.on { background: var(--accent); border-color: var(--accent); color: #1a1205; font-weight: 700; }
+  #focusPop .chips button[data-g] { display: inline-flex; align-items: center; gap: 7px; }
+  #focusPop .chips button[data-g]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--h) var(--s, 90%) 64%); flex: none; }
+  #focusPop .chips button[data-g].on::before { background: #1a1205; }
   #focusPop form { display: flex; gap: 8px; margin-top: 12px; }
   #focusPop form input { flex: 1; min-width: 0; }
   #focusPop form button { border: 0; border-radius: 12px; background: var(--ink); color: #111; font: 700 14px/1 var(--sans); padding: 0 16px; }
@@ -94,7 +97,7 @@
   @keyframes boxIn { from { opacity: 0; scale: 1.07; } }
   .box span { position: absolute; left: 0; top: 0; max-width: 180px; display: flex; align-items: center; gap: 6px; padding: 5px 9px 5px 7px; border-radius: 9px;
     background: rgba(11, 12, 14, .8); color: var(--ink); font: 600 12px/1.1 var(--sans); white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
-  .box span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--h) 90% 64%); flex: none; }
+  .box span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--h) var(--s, 90%) 64%); flex: none; }
   .box span em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
   .box.mem { --c: rgba(243, 239, 230, .55); border-style: dashed; }
   .box.mem span { color: var(--dim); }
@@ -106,7 +109,7 @@
   /* Wegweiser am Rand zu gemerkten Dingen außerhalb des Bilds */
   .ptr { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px 0 9px; border-radius: 14px; max-width: 128px;
     background: rgba(11, 12, 14, .74); border: 1px solid var(--line); color: var(--ink); font: 600 11.5px/1 var(--sans); white-space: nowrap; pointer-events: auto; will-change: transform; animation: boxIn .28s ease-out; }
-  .ptr i { width: 13px; height: 10px; flex: none; background: hsl(var(--h) 90% 64%); -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%, 26% 50%); clip-path: polygon(0 0, 100% 50%, 0 100%, 26% 50%); }
+  .ptr i { width: 13px; height: 10px; flex: none; background: hsl(var(--h) var(--s, 90%) 64%); -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%, 26% 50%); clip-path: polygon(0 0, 100% 50%, 0 100%, 26% 50%); }
   .ptr span { overflow: hidden; text-overflow: ellipsis; }
   .ptr.seek { background: var(--accent); border-color: var(--accent); color: #1a1205; height: 34px; border-radius: 17px; font-size: 13px; z-index: 1; }
   .ptr.seek i { background: #1a1205; }
@@ -250,10 +253,15 @@
   #mapHead h2 { margin: 0; }
   #mapCount { font: 600 10.5px/1 var(--mono); letter-spacing: .09em; color: var(--dim); text-transform: uppercase; }
   #bigMap { display: block; width: min(250px, 66vw); height: min(250px, 66vw); margin: 16px auto 4px; overflow: visible; }
+  #mapGroups { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 2px; }
+  #mapGroups span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 13px; font: 500 12.5px/1 var(--sans); color: var(--dim); }
+  #mapGroups span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--h) var(--s, 90%) 64%); flex: none; }
+  #mapGroups span.none::before { display: none; }
+  #mapGroups span b { color: var(--ink); font-weight: 700; }
   #mapEmpty { text-align: center; color: var(--dim); font-size: 14px; line-height: 1.5; margin: 6px auto 4px; max-width: 32ch; }
   #mapList { list-style: none; margin: 10px 0 0; padding: 0; }
   #mapList li { display: grid; grid-template-columns: 26px 1fr auto; column-gap: 11px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
-  #mapList li > i { width: 26px; height: 26px; border-radius: 50%; background: hsl(var(--h) 90% 64%); color: #0b0c0e; font: 700 12px/26px var(--sans); text-align: center; font-style: normal; }
+  #mapList li > i { width: 26px; height: 26px; border-radius: 50%; background: hsl(var(--h) var(--s, 90%) 64%); color: #0b0c0e; font: 700 12px/26px var(--sans); text-align: center; font-style: normal; }
   #mapList li div { min-width: 0; }
   #mapList li b { display: block; font: 600 15px/1.25 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #mapList li span { display: block; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
@@ -321,6 +329,7 @@
   <div class="panel">
     <div id="mapHead"><h2>Karte</h2><span id="mapCount"></span></div>
     <svg id="bigMap" class="radar" viewBox="-108 -108 216 216" role="img" aria-label="Draufsicht: du in der Mitte, Blickrichtung oben"></svg>
+    <div id="mapGroups" class="hide"></div>
     <p id="mapEmpty"></p>
     <ol id="mapList"></ol>
     <div class="acts"><button id="mapClear" disabled>Leeren</button><button id="mapCopy" class="pri" disabled>Liste kopieren</button></div>
@@ -407,17 +416,47 @@
     openai: 'Bei lokalen Modellen ohne Schlüssel einfach leer lassen.'
   };
   const LANG = { de: 'Deutsch', en: 'English', tr: 'Türkçe' };
-  const PRESETS = ['Elektronische Geräte', 'Texte und Schilder', 'Lebensmittel', 'Pflanzen', 'Möbel', 'Werkzeug'];
+  /* Coarse groups for recognised things. id is what the model returns in "g" and what stats will count later, hint tells the model
+     what belongs in the group, eg is the example shown when narrowing the focus down inside the group. Subgroups can hang off these later. */
+  const GROUPS = [
+    { id: 'person', label: 'Personen', hue: 328, hint: 'Menschen', eg: 'nur sitzende Personen' },
+    { id: 'animal', label: 'Tiere', hue: 35, hint: 'Tiere aller Art', eg: 'nur Hunde' },
+    { id: 'plant', label: 'Pflanzen', hue: 135, hint: 'Pflanzen, Blumen, Bäume', eg: 'nur Kakteen' },
+    { id: 'furniture', label: 'Möbel', hue: 60, hint: 'Möbel und Einrichtung, auch Lampen', eg: 'nur Lampen' },
+    { id: 'food', label: 'Lebensmittel', hue: 5, hint: 'Essen und Getränke', eg: 'nur Obst' },
+    { id: 'clothing', label: 'Kleidung', hue: 295, hint: 'Kleidung, Schuhe, Taschen, Schmuck', eg: 'nur Jeans' },
+    { id: 'electronics', label: 'Elektronik', hue: 200, hint: 'elektronische Geräte, Kabel, Zubehör', eg: 'nur Kabel und Stecker' },
+    { id: 'vehicle', label: 'Fahrzeuge', hue: 228, hint: 'Autos, Fahrräder, Roller und andere Fahrzeuge', eg: 'nur Fahrräder' },
+    { id: 'tool', label: 'Werkzeug', hue: 95, hint: 'Werkzeug und Arbeitsgerät', eg: 'nur Schraubendreher' },
+    { id: 'household', label: 'Haushalt', hue: 172, hint: 'Geschirr, Küchenutensilien, Deko, Spielzeug, Putzmittel', eg: 'nur Geschirr' },
+    { id: 'text', label: 'Schrift', hue: 262, hint: 'Schilder, Dokumente, Bücher, Etiketten, alles vor allem zum Lesen', eg: 'nur Preisschilder' },
+    { id: 'other', label: 'Sonstiges', hue: 0, hint: 'alles, was in keine andere Gruppe passt', eg: 'nur Verpackungen' }
+  ];
+  const GROUP_BY_ID = Object.fromEntries(GROUPS.map(g => [g.id, g]));
+  /* Models sometimes answer with a label or a near miss instead of the id */
+  const GROUP_ALIAS = { people: 'person', persons: 'person', human: 'person', mensch: 'person', menschen: 'person', personen: 'person', animals: 'animal', pet: 'animal', tier: 'animal', tiere: 'animal',
+    plants: 'plant', pflanze: 'plant', pflanzen: 'plant', 'möbel': 'furniture', moebel: 'furniture', lebensmittel: 'food', essen: 'food', drink: 'food', clothes: 'clothing', kleidung: 'clothing',
+    electronic: 'electronics', device: 'electronics', elektronik: 'electronics', vehicles: 'vehicle', fahrzeug: 'vehicle', fahrzeuge: 'vehicle', tools: 'tool', werkzeug: 'tool', haushalt: 'household',
+    schrift: 'text', sign: 'text', sonstiges: 'other', misc: 'other' };
+  /* '' means the model named no group; a group it made up counts as other */
+  function groupId(v) { const s = String(v || '').trim().toLowerCase(); return GROUP_BY_ID[s] ? s : GROUP_ALIAS[s] || (s ? 'other' : ''); }
+  /* The focus presets used to be free text; saved settings that still hold one move to the matching group */
+  const OLD_PRESETS = { 'Elektronische Geräte': 'electronics', 'Texte und Schilder': 'text', 'Lebensmittel': 'food', 'Pflanzen': 'plant', 'Möbel': 'furniture', 'Werkzeug': 'tool' };
   const PRODUCT_CROP = 0.72, IDLE_MAX = 20000, IDLE_MAX_PRODUCT = 12000, IDLE_MAX_LIVE = 3000, HISTORY = 6, MAX_ENTRIES = 40, FRAME_TOKENS = 800, MAX_BOXES = 10;
   const MODES = ['observe', 'product', 'room'];
   const WATCH = { observe: 'Schaut', product: 'Zielt', room: 'Erfasst' };
 
-  const defaults = { provider: 'demo', keys: {}, models: {}, base: '', interval: 0, lang: 'de', live: 1, focus: '', extra: '', mode: 'observe', boxes: true, thoughts: false, changeOnly: true, speak: false, facing: 'environment' };
+  const defaults = { provider: 'demo', keys: {}, models: {}, base: '', interval: 0, lang: 'de', live: 1, focus: '', group: '', extra: '', mode: 'observe', boxes: true, thoughts: false, changeOnly: true, speak: false, facing: 'environment' };
   let cfg = load();
   function load() {
     const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
     const own = read(STORE);
-    if (own) { if (!own.live) { own.interval = 0; own.live = 1; } return Object.assign({}, defaults, own); }   // gespeicherter Takt stammt noch aus der Zeit mit Demo-Limit: einmalig auf Live stellen
+    if (own) {
+      if (!own.live) { own.interval = 0; own.live = 1; }   // gespeicherter Takt stammt noch aus der Zeit mit Demo-Limit: einmalig auf Live stellen
+      if (own.group === undefined && OLD_PRESETS[own.focus]) { own.group = OLD_PRESETS[own.focus]; own.focus = ''; }
+      if (!GROUP_BY_ID[own.group]) own.group = '';
+      return Object.assign({}, defaults, own);
+    }
     const old = read('liveblick.v1') || {};   // frühere Version: Schlüssel behalten, aber im Demo-Zugang starten
     return Object.assign({}, defaults, { keys: Object.assign({}, old.keys), models: Object.assign({}, old.models), base: old.base || '' });
   }
@@ -874,6 +913,15 @@
 
   /* ---------- Gemerkte Dinge ---------- */
   function hue(name) { let h = 0; for (const c of String(name).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+  /* Colour follows the group, so a group is recognisable at a glance. Without a group it stays the colour derived from the name. */
+  const tintOf = t => { const g = GROUP_BY_ID[t.g]; return g ? { h: g.hue, s: g.id === 'other' ? 0 : 90 } : { h: hue(t.key), s: 90 }; };
+  function setTint(el, t) { const c = tintOf(t); el.style.setProperty('--h', c.h); el.style.setProperty('--s', c.s + '%'); }
+  const groupLabel = t => GROUP_BY_ID[t.g] ? GROUP_BY_ID[t.g].label : '';
+  /* Remembered things per group, largest first; things without a group come last under id '' */
+  function groupCounts() {
+    const n = {}; for (const t of things) n[t.g || ''] = (n[t.g || ''] || 0) + 1;
+    return Object.keys(n).sort((a, b) => !a - !b || n[b] - n[a]).map(id => ({ id, n: n[id], label: id ? GROUP_BY_ID[id].label : 'Ohne Gruppe' }));
+  }
   const thingKey = n => String(n).toLowerCase().replace(/[0-9?]+/g, '').replace(/\s+/g, ' ').trim();
   /* Ein Ganzes und seine Teile: das Modell rahmt gern die Tastatur eines Laptops extra ein. Solche Teile gehen im Ganzen auf. */
   const WHOLES = [
@@ -943,14 +991,18 @@
     t.names[d.b.n] = (t.names[d.b.n] || 0) + 1;
     let top = t.n; for (const n in t.names) if (t.names[n] > (t.names[top] || 0)) top = n;   // der häufigste Name gewinnt, damit das Etikett nicht flackert
     t.n = top; t.key = thingKey(top);
+    if (d.b.g) { t.gs[d.b.g] = (t.gs[d.b.g] || 0) + 1; let g = t.g; for (const k in t.gs) if (t.gs[k] > (t.gs[g] || 0)) g = k; t.g = g; }   // same vote as for the name
     if (d.b.m) t.m = t.m ? (t.m * Math.min(t.seen, 4) + d.b.m) / (Math.min(t.seen, 4) + 1) : d.b.m;
     t.seen++; t.miss = 0; t.at = now; t.ans = answers;
   }
-  const fresh = (d, now) => ({ id: nextId++, n: d.b.n, key: d.key, names: { [d.b.n]: 1 }, c: d.c, hw: d.hw, hh: d.hh, dc: d.c, dhw: d.hw, dhh: d.hh, cut: d.b.cut || 0, m: d.b.m || null, seen: 1, miss: 0, at: now, ans: answers, vis: false });
+  const fresh = (d, now) => ({ id: nextId++, n: d.b.n, key: d.key, names: { [d.b.n]: 1 }, g: d.b.g || '', gs: d.b.g ? { [d.b.g]: 1 } : {}, c: d.c, hw: d.hw, hh: d.hh, dc: d.c, dhw: d.hw, dhh: d.hh, cut: d.b.cut || 0, m: d.b.m || null, seen: 1, miss: 0, at: now, ans: answers, vis: false });
   /* Nimmt die Rahmen einer Antwort auf. listed: das Modell hat wirklich eine Liste geliefert (dann zählt auch, was fehlt). */
   function ingest(list, shot, listed) {
     const sp = { R: shot.pose.R.slice(), z: shot.pose.z }, k = fov(shot.vw, shot.vh), now = Date.now();
     answers++;
+    /* Group focus: drop what the model put into another group, in case it ignores the instruction. Things without a group pass,
+       so a model that names no groups keeps working. */
+    if (cfg.group && !isProduct()) list = list.filter(b => !b.g || b.g === cfg.group);
     let dets = (isProduct() ? list.slice(0, 1) : mergeParts(list)).map(b => Object.assign({ b, key: thingKey(b.n) }, place(b, sp, k))).filter(d => d.key);
     if (isProduct()) {
       const d = dets[0];
@@ -1044,7 +1096,7 @@
             el.style.transform = 'translate3d(' + x1.toFixed(1) + 'px,' + y1.toFixed(1) + 'px,0)';
             el.style.width = (2 * hw).toFixed(1) + 'px'; el.style.height = (2 * hh).toFixed(1) + 'px';
             const lab = el.firstChild, name = lab.firstChild;
-            if (name.textContent !== t.n) { name.textContent = t.n; el.dataset.n = t.n; el.style.setProperty('--h', hue(t.key)); }
+            if (name.textContent !== t.n || el.dataset.g !== t.g) { name.textContent = t.n; el.dataset.n = t.n; el.dataset.g = t.g; setTint(el, t); }
             /* Etikett über dem Rahmen, wenn dort Platz ist, sonst innen; am Bildschirmrand bleibt es sichtbar */
             const lx = Math.max(0, 8 - x1), above = y1 - 28 > safe.top, small = 2 * hh < 64;
             const ly = above ? -28 : small ? Math.max(2 * hh + 6, safe.top - y1 + 4) : Math.min(Math.max(6, safe.top - y1), Math.max(6, 2 * hh - 30));
@@ -1078,7 +1130,7 @@
         }
         const cls = 'ptr' + (o.t === seek ? ' seek' : '');
         if (el.className !== cls) el.className = cls;
-        if (el.lastChild.textContent !== o.t.n) { el.lastChild.textContent = o.t.n; el.dataset.n = o.t.n; el.style.setProperty('--h', hue(o.t.key)); }
+        if (el.lastChild.textContent !== o.t.n || el.dataset.g !== o.t.g) { el.lastChild.textContent = o.t.n; el.dataset.n = o.t.n; el.dataset.g = o.t.g; setTint(el, o.t); }
         el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) translate(' + ax + '%,' + ay + '%)';
         el.firstChild.style.transform = 'rotate(' + o.a.toFixed(3) + 'rad)';
         keepP.add(o.t);
@@ -1147,7 +1199,7 @@
       if (c.every(v => v >= 0 && v <= 1)) c = c.map(v => v * 1000);
       const x1 = clamp(Math.min(c[0], c[2])), x2 = clamp(Math.max(c[0], c[2])), y1 = clamp(Math.min(c[1], c[3])), y2 = clamp(Math.max(c[1], c[3]));
       if (x2 - x1 < 8 || y2 - y1 < 8) continue;
-      out.push({ n, x1, y1, x2, y2, m: typeof o.m === 'number' && o.m > 0 ? Math.min(30, o.m) : null });
+      out.push({ n, g: groupId(o.g || o.group || o.gruppe || o.category), x1, y1, x2, y2, m: typeof o.m === 'number' && o.m > 0 ? Math.min(30, o.m) : null });
       if (out.length >= MAX_BOXES) break;
     }
     return out;
@@ -1156,6 +1208,13 @@
   /* ---------- Prompts ---------- */
   const BOX_RULES = 'Zu OBJEKTE: Das Bild ist quadratisch. x1,y1 ist die linke obere und x2,y2 die rechte untere Ecke des Rahmens, als ganze Zahlen von 0 bis 1000 über die volle Bildbreite (x) und die volle Bildhöhe (y), Ursprung links oben. Schwarze Balken am Rand sind nur Füllung und gehören nicht zur Szene. Zieh jeden Rahmen eng um das Ding. Die ganze Liste steht in einer einzigen Zeile.';
   const WHOLE_RULES = 'Jeder Gegenstand bekommt genau einen Rahmen, der ihn vollständig umschließt. Rahme nie Bestandteile einzeln ein: Bildschirm, Tastatur und Touchpad eines Laptops sind zusammen ein einziger „Laptop“, der Standfuß gehört zum Monitor, die Räder gehören zum Auto. Ein Teil bekommt nur dann einen eigenen Rahmen, wenn es als eigenes Gerät getrennt daliegt, etwa eine externe Tastatur.';
+  const GROUP_RULES = 'g ordnet das Ding einer Gruppe zu und ist genau eines dieser Wörter: ' + GROUPS.map(g => g.id + ' (' + g.hint + ')').join(', ') + '. Schreib nur das Wort vor der Klammer, unverändert und klein, egal in welcher Sprache du sonst antwortest.';
+  /* What the person wants to concentrate on: a group, free text, or free text that narrows a group down */
+  function focusWhat() {
+    const g = GROUP_BY_ID[cfg.group], own = cfg.focus.trim();
+    if (g) return 'Dinge der Gruppe ' + g.id + ' (' + g.label + ': ' + g.hint + ')' + (own ? ', und davon nur: «' + own + '»' : '');
+    return own ? '«' + own + '»' : '';
+  }
   /* Was im Blickfeld schon bekannt ist: so bleibt das Modell bei denselben Namen und macht aus einem Ding nicht zwei */
   function knownLine(shot) {
     const k = fov(shot.vw, shot.vh), seen = [];
@@ -1168,17 +1227,17 @@
     return seen.length ? '\nIn diesem Blickfeld hast du schon erfasst: ' + seen.join(', ') + '. Siehst du eines davon wieder, nimm genau denselben Namen. Prüfe alles am Bild und lass weg, was nicht mehr da ist.' : '';
   }
   function systemPrompt() {
-    const lang = LANG[cfg.lang] || 'Deutsch', focus = cfg.focus.trim(), full = cfg.thoughts;
+    const lang = LANG[cfg.lang] || 'Deutsch', focus = focusWhat(), full = cfg.thoughts;
     return [
       'Du bist ein wacher, neugieriger Beobachter und schaust live durch die Kamera eines Handys in die Welt. Alle paar Sekunden bekommst du ein neues Standbild aus dem laufenden Video.',
       'Antworte immer in genau diesem Format, ohne Markdown, ohne Listen, ohne Anrede' + (full ? ':' : ', und schreib nichts außer diesen Zeilen:'),
-      cfg.boxes ? 'OBJEKTE: <gültiges JSON: Liste der höchstens acht wichtigsten sichtbaren Dinge, je {"n":"Name","x1":0,"y1":0,"x2":0,"y2":0,"m":0.0}>' : '',
+      cfg.boxes ? 'OBJEKTE: <gültiges JSON: Liste ' + (cfg.group ? 'aller sichtbaren Dinge, die zum FOKUS passen, höchstens zehn' : 'der höchstens acht wichtigsten sichtbaren Dinge') + ', je {"n":"Name","g":"Gruppe","x1":0,"y1":0,"x2":0,"y2":0,"m":0.0}>' : '',
       'BLICK: <das eine Ding, auf das du gerade vor allem schaust, in höchstens fünf Wörtern, zum Beispiel „Bärenfigur auf dem Regal“. Bist du unsicher, schreib es als Frage, zum Beispiel „Vielleicht ein Laptop?“>',
       full ? 'SEHE: <ein knapper Satz, was konkret im Bild ist>' : '',
       full ? 'DENKE: <zwei bis drei Sätze innerer Monolog in Ich-Form: was dir auffällt, was du daraus schließt oder vermutest, was sich gegenüber vorher verändert hat, was dich neugierig macht>' : '',
       'Die Marker bleiben immer genau so stehen. Den Inhalt und die Namen schreibst du auf ' + lang + '.',
-      cfg.boxes ? BOX_RULES + ' ' + WHOLE_RULES + ' m ist deine grobe Schätzung der Entfernung von der Kamera in Metern. Namen kurz, ein bis drei Wörter; bist du bei einem Ding unsicher, häng ein Fragezeichen an den Namen. Benenne dasselbe Ding in jedem Bild gleich. Menschen heißen nur „Person“. Ist nichts zu markieren, schreib OBJEKTE: []' : '',
-      focus ? 'FOKUS: Der Mensch hinter der Kamera will, dass du ausschließlich auf Folgendes achtest: «' + focus + '». Markiere in OBJEKTE nur Dinge, die dazu passen, und nimm auch für BLICK' + (full ? ', SEHE und DENKE' : '') + ' nur solche Dinge. Alles andere im Bild ignorierst du vollständig. Passt gerade nichts dazu, gib OBJEKTE: [] aus und schreib bei BLICK, dass du gerade nichts Passendes siehst.' : '',
+      cfg.boxes ? BOX_RULES + ' ' + WHOLE_RULES + ' ' + GROUP_RULES + ' m ist deine grobe Schätzung der Entfernung von der Kamera in Metern. Namen kurz, ein bis drei Wörter; bist du bei einem Ding unsicher, häng ein Fragezeichen an den Namen. Benenne dasselbe Ding in jedem Bild gleich. Menschen heißen nur „Person“. Ist nichts zu markieren, schreib OBJEKTE: []' : '',
+      focus ? 'FOKUS: Der Mensch hinter der Kamera will, dass du ausschließlich auf Folgendes achtest: ' + focus + '. Markiere in OBJEKTE nur Dinge, die dazu passen, ' + (cfg.group ? 'aber jedes einzelne davon, nicht nur die auffälligsten, ' : '') + 'und nimm auch für BLICK' + (full ? ', SEHE und DENKE' : '') + ' nur solche Dinge. Alles andere im Bild ignorierst du vollständig. Passt gerade nichts dazu, gib OBJEKTE: [] aus und schreib bei BLICK, dass du gerade nichts Passendes siehst.' : '',
       full ? 'Knüpfe an deine früheren Beobachtungen an, statt jedes Mal neu anzufangen. Wiederhole keine Formulierungen. Wenn sich kaum etwas geändert hat, spinne den letzten Gedanken weiter oder richte den Blick auf ein Detail, das du noch nicht erwähnt hast.' : 'Bleib bei derselben Bezeichnung, solange du auf dasselbe Ding schaust.',
       full ? 'Benenne Vermutungen als Vermutungen. Lies erkennbaren Text vor, wenn er interessant ist. Beschreibe Menschen nur allgemein und versuche nie, jemanden anhand seines Gesichts zu identifizieren.' : 'Versuche nie, jemanden anhand seines Gesichts zu identifizieren.',
       cfg.extra.trim() ? 'Zusätzliche Anweisung vom Menschen hinter der Kamera: ' + cfg.extra.trim() : ''
@@ -1212,17 +1271,18 @@
     ].join('\n');
   }
   function roomSystem() {
-    const lang = LANG[cfg.lang] || 'Deutsch', focus = cfg.focus.trim();
+    const lang = LANG[cfg.lang] || 'Deutsch', focus = focusWhat();
     return [
       'Du erfasst das Inventar eines Raums. Der Mensch steht an einer Stelle, dreht sich langsam und zeigt dir den Raum Bild für Bild durch die Kamera seines Handys.',
       'Antworte immer in genau diesem Format, ohne Markdown:',
-      'OBJEKTE: <gültiges JSON: Liste aller klar erkennbaren Gegenstände, höchstens zehn, je {"n":"Name","x1":0,"y1":0,"x2":0,"y2":0,"m":0.0}>',
+      'OBJEKTE: <gültiges JSON: Liste aller klar erkennbaren Gegenstände, höchstens zehn, je {"n":"Name","g":"Gruppe","x1":0,"y1":0,"x2":0,"y2":0,"m":0.0}>',
       'SEHE: <ein kurzer Satz, welcher Teil des Raums gerade zu sehen ist>',
       'm ist deine grobe Schätzung der Entfernung von der Kamera in Metern, mit einer Nachkommastelle.',
+      GROUP_RULES,
       'Benenne gleiche Dinge immer gleich und möglichst konkret, zum Beispiel Monitor, Laptop, Drucker, Steckdosenleiste, Router. Keine Farben und keine Zustände im Namen. Wände, Boden, Decke, Fenster und Personen gehören nicht ins Inventar.',
       'Die Marker bleiben immer genau so stehen. Namen und Satz schreibst du auf ' + lang + '.',
       BOX_RULES + ' ' + WHOLE_RULES + ' Ist nichts zu erfassen, schreib OBJEKTE: []',
-      focus ? 'FOKUS: Erfasse ausschließlich, was hierzu passt: «' + focus + '». Alles andere lässt du weg.' : ''
+      focus ? 'FOKUS: Erfasse ausschließlich, was hierzu passt: ' + focus + '. Alles andere lässt du weg.' : ''
     ].filter(Boolean).join('\n');
   }
   function aimPoint() {
@@ -1575,7 +1635,8 @@
     things.forEach((t, i) => {
       const c = pt(angDiff(yawOf(t.c), yaw), Math.max(big ? 14 : 22, Math.min(rr, rr * groundDist(t) / range))), x = c[0].toFixed(1), y = c[1].toFixed(1);
       if (t === seek) h += '<circle cx="' + x + '" cy="' + y + '" r="' + (dotR + 4) + '" class="halo"/>';
-      h += '<circle cx="' + x + '" cy="' + y + '" r="' + dotR + '" fill="hsl(' + hue(t.key) + ' 90% 64%)"' + (running && !t.vis ? ' class="off"' : '') + '/>';
+      const tint = tintOf(t);
+      h += '<circle cx="' + x + '" cy="' + y + '" r="' + dotR + '" fill="hsl(' + tint.h + ' ' + tint.s + '% 64%)"' + (running && !t.vis ? ' class="off"' : '') + '/>';
       if (big) h += '<text x="' + x + '" y="' + (c[1] + 3.3).toFixed(1) + '" class="num">' + (i + 1) + '</text>';
     });
     svg.innerHTML = h + '<circle r="' + (big ? 4.5 : 8) + '" class="me"/>';
@@ -1588,7 +1649,7 @@
     things.forEach((t, i) => {
       const li = rows[i]; if (!li) return;
       li.classList.toggle('vis', running && t.vis);
-      li.querySelector('span').textContent = [relDir(t), meters(t.m), running && t.vis ? 'gerade im Bild' : ago(t)].filter(Boolean).join(' · ');
+      li.querySelector('span').textContent = [groupLabel(t), relDir(t), meters(t.m), running && t.vis ? 'gerade im Bild' : ago(t)].filter(Boolean).join(' · ');
     });
   }
   function renderMapList() {
@@ -1596,8 +1657,16 @@
     $('mapCount').textContent = n ? n + (n === 1 ? ' Ding gemerkt' : ' Dinge gemerkt') : '';
     $('mapEmpty').textContent = n ? '' : 'Noch nichts gemerkt. Starte die Kamera und schau dich um: Jedes erkannte Ding landet hier mit Richtung und Entfernung und bleibt, auch wenn du wegschwenkst.';
     $('mapEmpty').classList.toggle('hide', !!n);
+    /* Count per group, only once the model has named at least one group */
+    const counts = groupCounts(), gbox = $('mapGroups'); gbox.innerHTML = '';
+    gbox.classList.toggle('hide', !counts.some(c => c.id));
+    for (const c of counts) {
+      const s = document.createElement('span'), b = document.createElement('b'); b.textContent = c.n;
+      if (c.id) setTint(s, { g: c.id }); else s.className = 'none';
+      s.appendChild(document.createTextNode(c.label + ' ')); s.appendChild(b); gbox.appendChild(s);
+    }
     things.forEach((t, i) => {
-      const li = document.createElement('li'); li.style.setProperty('--h', hue(t.key));
+      const li = document.createElement('li'); setTint(li, t);
       const no = document.createElement('i'); no.textContent = i + 1;
       const mid = document.createElement('div'), name = document.createElement('b'), sub = document.createElement('span'); name.textContent = t.n; mid.appendChild(name); mid.appendChild(sub);
       const go = document.createElement('button'); go.textContent = 'Hinführen'; go.classList.toggle('hide', !running); go.onclick = () => setSeek(t);
@@ -1630,7 +1699,8 @@
   }
   function mapText() {
     const lines = ['Gemerkte Dinge (Live-Blick, ' + new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) + ')'];
-    things.forEach((t, i) => lines.push((i + 1) + '. ' + t.n + [meters(t.m), relDir(t)].filter(Boolean).map(v => ', ' + v).join('') + ', ' + t.seen + '× gesehen'));
+    things.forEach((t, i) => lines.push((i + 1) + '. ' + t.n + [groupLabel(t), meters(t.m), relDir(t)].filter(Boolean).map(v => ', ' + v).join('') + ', ' + t.seen + '× gesehen'));
+    const counts = groupCounts(); if (counts.some(c => c.id)) lines.push('Gruppen: ' + counts.map(c => c.label + ' ' + c.n).join(', '));
     lines.push('Entfernungen sind Schätzungen, Richtungen gelten vom Standpunkt und der Blickrichtung beim Kopieren aus.');
     return lines.join('\n');
   }
@@ -1753,22 +1823,33 @@
     if (running) watching();
   }
   function renderFocus() {
-    const cur = cfg.focus.trim();
-    $('focusText').textContent = cur || 'Alles';
+    const own = cfg.focus.trim(), cur = GROUP_BY_ID[cfg.group];
+    $('focusText').textContent = cur ? cur.label + (own ? ' · ' + own : '') : own || 'Alles';
     const box = $('focusChips'); box.innerHTML = '';
-    [''].concat(PRESETS).forEach(p => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = p || 'Alles';
-      b.classList.toggle('on', cur === p); b.onclick = () => setFocus(p); box.appendChild(b);
-    });
-    $('focusOwn').value = PRESETS.includes(cur) ? '' : cur;
+    const chip = (label, on, pick, g) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      if (g) { b.dataset.g = g.id; setTint(b, { g: g.id }); }
+      b.classList.toggle('on', on); b.onclick = pick; box.appendChild(b);
+    };
+    chip('Alles', !cur && !own, () => setFocus('', ''));
+    GROUPS.forEach(g => chip(g.label, cur === g, () => setFocus(g.id, ''), g));
+    /* The text field narrows the chosen group down; without a group it is a free focus as before */
+    $('focusOwn').value = own;
+    $('focusOwn').placeholder = cur ? 'In ' + cur.label + ' eingrenzen, z. B. ' + cur.eg : 'Eigener Fokus, z. B. nur Kabel und Stecker';
   }
-  function setFocus(v) {
-    cfg.focus = String(v || '').trim().slice(0, 160); persist();
-    history = []; restartThinking(true); renderFocus();
+  function setFocus(group, own) {
+    const text = String(own || '').trim().slice(0, 160);
+    group = GROUP_BY_ID[group] ? group : '';
+    /* Switching to a whole group keeps what is already known of that group, so its frames stay on screen instead of starting empty */
+    const keep = group && !text ? things.filter(t => t.g === group) : [];
+    cfg.group = group; cfg.focus = text; persist();
+    history = []; restartThinking(true);
+    if (keep.length) { things = keep; renderBoxes(); mapChanged(); }
+    renderFocus();
     $('focusPop').classList.remove('open');
   }
   $('focusBtn').onclick = e => { e.stopPropagation(); $('focusPop').classList.toggle('open'); };
-  $('focusForm').onsubmit = e => { e.preventDefault(); setFocus($('focusOwn').value); $('focusOwn').blur(); };
+  $('focusForm').onsubmit = e => { e.preventDefault(); setFocus(cfg.group, $('focusOwn').value); $('focusOwn').blur(); };
   $('focusPop').onclick = e => e.stopPropagation();
   document.addEventListener('click', () => $('focusPop').classList.remove('open'));
   [...$('mode').children].forEach(b => { b.onclick = () => { if (b.dataset.v !== cfg.mode) setMode(b.dataset.v); }; });
@@ -1831,7 +1912,7 @@
     readProvider();
     draft.extra = $('extra').value; draft.boxes = $('boxesOn').checked; draft.changeOnly = $('changeOnly').checked; draft.speak = $('speak').checked;
     const changedBrain = draft.provider !== cfg.provider || draft.lang !== cfg.lang || draft.extra !== cfg.extra || draft.boxes !== cfg.boxes;
-    draft.facing = cfg.facing; draft.mode = cfg.mode; draft.focus = cfg.focus;
+    draft.facing = cfg.facing; draft.mode = cfg.mode; draft.focus = cfg.focus; draft.group = cfg.group;
     cfg = draft; persist();
     if (changedBrain) { history = []; restartThinking(true); }
     geminiLowThinking = true;
