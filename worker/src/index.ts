@@ -1,3 +1,5 @@
+import { puzzleRoute, type PuzzleEnv } from './puzzle'
+
 const ALLOWED_ORIGINS = [
   'https://bkaanp.github.io',
   'http://localhost:5173',
@@ -11,17 +13,15 @@ function corsHeaders(origin: string | null, requestedHeaders?: string | null) {
   const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
   return {
     'Access-Control-Allow-Origin': allowed,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': requestedHeaders ?? 'Content-Type, anthropic-version, x-api-key',
   }
 }
 
-interface Env {
-  ANTHROPIC_API_KEY: string
-}
+type Env = PuzzleEnv
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const origin = request.headers.get('Origin')
     const headers = corsHeaders(origin)
 
@@ -31,6 +31,9 @@ export default {
     }
 
     const url = new URL(request.url)
+    if (url.pathname.startsWith('/puzzle/')) {
+      return puzzleRoute(request, env, ctx, headers, !!origin && ALLOWED_ORIGINS.includes(origin))
+    }
     if (url.pathname !== '/v1/messages') {
       return new Response('Not Found', { status: 404, headers })
     }

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piece finder</title>
+<meta name="description" content="Enter the name of your jigsaw puzzle, photograph a piece and see where it goes.">
+<meta name="claude:search" content="Jigsaw puzzle piece finder. Enter the name of a puzzle and AI finds its picture online. Then photograph a single piece, tap it, and the page marks where it belongs on the picture of the box lid, with the best spots to compare side by side. Deep blue phone app with a large lid picture. Piece photos stay in the browser.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1f3468;--deep:#16264d;--ink:#fff;--soft:#c9d5f2;--hot:#ffb03b;--on:#231400;--line:#4a639f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:23px;line-height:1.15;font-weight:800}
+button,.btn{font-family:inherit;font-weight:700;font-size:17px;line-height:1.2;color:var(--ink);background:none;border:1.5px solid var(--line);border-radius:12px;min-height:48px;padding:12px 18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.main{background:var(--hot);border-color:var(--hot);color:var(--on)}
+button:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+main{max-width:1100px;margin:0 auto}
+.in{padding:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+.soft{color:var(--soft)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;align-items:center;gap:12px;padding:12px 16px}
+header h1{font-size:26px;font-weight:800;line-height:1.05;flex:1}
+header button{min-height:44px;padding:8px 14px;font-size:16px}
+#map{position:relative;background:var(--deep);line-height:0;overflow:hidden}
+#lid{width:100%;height:auto;display:block}
+.pin{position:absolute;width:44px;height:44px;margin:-22px;min-height:0;padding:0;border:0;border-radius:50%;font-size:15px;line-height:1}
+.pin i{width:26px;height:26px;border-radius:50%;background:var(--deep);border:2px solid #fff;display:grid;place-items:center;font-style:normal;color:#fff}
+.pin.on{z-index:2}.pin.on i{width:34px;height:34px;background:var(--hot);color:var(--on);border-color:var(--on);box-shadow:0 0 0 3px #fff;font-size:18px}
+</style>
+<header><h1>Piece finder</h1><button id="lidBtn" hidden>Change puzzle</button></header>
+<section id="home" hidden>
+  <div id="map"><canvas id="lid" width="2400" height="1700" role="img" aria-label="Puzzle picture"></canvas><div id="pins"></div></div>
+  <div class="in" id="start">
+    <label class="btn main" style="width:100%">Photograph a piece<input type="file" id="pieceFile" accept="image/*" capture="environment"></label>
+    <div class="row" style="margin-top:10px"><label class="btn">Choose a photo<input type="file" id="pieceFile2" accept="image/*"></label></div>
+    <p class="soft" id="tip" style="margin-top:14px">Lay the piece flat on plain, dark cloth, picture side up. Get close, avoid reflections.</p>
+    <p id="glare" style="margin-top:10px;color:var(--hot)" hidden>This puzzle picture has bright reflections. Pieces from those areas can't be found.</p>
+  </div>
+  <style>
+  #cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+  figure{margin:0}figure canvas{width:100%;height:auto;aspect-ratio:1;display:block;border-radius:12px;background:var(--deep)}
+  figcaption{font-size:15px;color:var(--soft);padding-top:5px}
+  #alts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px}
+  #alts button{padding:0;border:3px solid transparent;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:1;min-height:44px}
+  #alts canvas{width:100%;height:100%;display:block}
+  #alts b{position:absolute;left:0;top:0;background:var(--deep);padding:2px 7px;border-radius:0 0 8px 0;font-size:14px}
+  #alts .on{border-color:var(--hot)}#alts .on b{background:var(--hot);color:var(--on)}
+  </style>
+  <div class="in" id="result" hidden>
+    <h2 id="verdict"></h2><p class="soft" id="where" style="margin-top:4px"></p>
+    <div id="cmp"><figure><canvas id="cp" width="420" height="420"></canvas><figcaption>Your piece, turned the right way</figcaption></figure><figure><canvas id="cl" width="420" height="420"></canvas><figcaption>That spot in the picture</figcaption></figure></div>
+    <div id="alts"></div>
+  </div>
+</section>
+<style>
+#stage{position:relative;background:#000;line-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage canvas{width:100%;height:auto;display:block}
+#stage svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.h{position:absolute;width:56px;height:56px;margin:-28px;touch-action:none;display:grid;place-items:center;cursor:grab}
+.h::before{content:"";width:26px;height:26px;border-radius:50%;border:3px solid var(--hot);background:#0006;box-shadow:0 0 0 1.5px #000}
+#loupe{position:absolute;width:120px!important;height:120px!important;border-radius:50%;border:3px solid #fff;top:8px;pointer-events:none}
+#bar{height:8px;background:var(--deep);border-radius:4px;overflow:hidden;margin-top:12px}#bar i{display:block;height:100%;width:0;background:var(--hot)}
+#n{font-family:inherit;font-weight:700;font-size:20px;width:120px;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--deep);color:#fff;padding:0 12px}
+</style>
+<section id="work" hidden>
+  <div class="in"><h2 id="wTitle"></h2><p class="soft" id="wText" style="margin-top:4px"></p><div id="bar" hidden><i></i></div></div>
+  <div id="stage"><canvas id="photo"></canvas><svg aria-hidden="true"><polygon id="quad" fill="none" stroke="#ffb03b" stroke-width="2.5"/></svg><canvas id="loupe" width="240" height="240" hidden></canvas></div>
+  <div class="in"><div id="lidOpts" hidden style="margin-bottom:14px"><label for="n">Number of pieces </label><input id="n" type="number" inputmode="numeric" min="20" max="20000" value="3000"></div>
+    <div class="row"><button id="cancel">Cancel</button><button id="ok" class="main" hidden>Use this picture</button></div></div>
+</section>
+<style>
+#q{flex:3 1 240px;height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--deep);color:#fff;padding:0 14px;font-family:inherit;font-size:18px}
+#q::placeholder{color:#9fb0d8}
+#hits{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:18px 0}
+#hits button{display:block;padding:0;text-align:left;font-weight:400;font-size:15px;line-height:1.3;border-radius:12px;overflow:hidden;background:var(--deep)}
+#hits img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#fff;display:block}
+#hits span{display:block;padding:8px 10px 0;overflow-wrap:anywhere}#hits small{display:block;padding:2px 10px 10px;font-size:14px;color:var(--soft)}
+#hits .low{color:var(--hot)}
+</style>
+<section id="lidPick" class="in">
+  <h2>Which puzzle are you doing?</h2><p class="soft" style="margin:6px 0 14px">Brand, picture and number of pieces work best. AI then looks for pictures of it online.</p>
+  <form id="find" class="row"><input id="q" name="q" maxlength="120" autocomplete="off" enterkeyhint="search" aria-label="Name of the puzzle" placeholder="Anatolian School of Athens 3000"><button class="main" id="go">Find pictures</button></form>
+  <p id="found" role="status" style="margin-top:14px"></p>
+  <div id="hits"></div>
+  <div class="row"><button id="lidBack" hidden>Back</button><label class="btn" id="own">Use my own picture<input type="file" id="lidFile" accept="image/*"></label></div>
+</section>
+</main>
+<script id="core">
+/* Puzzle matching core: pure functions, no DOM. Images are {w,h,d:Float32Array} with interleaved Lab. */
+const Core = (() => {
+  const lin = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { const c = i / 255; lin[i] = c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }
+  const cb = new Float32Array(4097);
+  for (let i = 0; i <= 4096; i++) { const t = i / 4096; cb[i] = t > .008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
+  function toLab(rgba, w, h) {
+    const d = new Float32Array(w * h * 3);
+    for (let i = 0, j = 0; j < d.length; i += 4, j += 3) {
+      const r = lin[rgba[i]], g = lin[rgba[i + 1]], b = lin[rgba[i + 2]];
+      const x = cb[Math.min(4096, (.4339 * r + .3762 * g + .1899 * b) * 4096 | 0)];
+      const y = cb[Math.min(4096, (.2126 * r + .7152 * g + .0722 * b) * 4096 | 0)];
+      const z = cb[Math.min(4096, (.0178 * r + .1095 * g + .8727 * b) * 4096 | 0)];
+      d[j] = 116 * y - 16; d[j + 1] = 500 * (x - y); d[j + 2] = 200 * (y - z);
+    }
+    return { w, h, d };
+  }
+  // Area-average resize
+  function resize(im, W, H) {
+    const { w, h, d } = im, tmp = new Float32Array(W * h * 3), out = new Float32Array(W * H * 3);
+    const axis = (n, N) => { const r = []; for (let i = 0; i < N; i++) { let a = i * n / N, b = (i + 1) * n / N; if (b - a < 1) { const c = (a + b) / 2; a = Math.max(0, c - .5); b = Math.min(n, c + .5); }
+      const l = []; for (let k = Math.floor(a); k < Math.min(n, Math.ceil(b)); k++) { const t = Math.min(b, k + 1) - Math.max(a, k); if (t > 1e-6) l.push(k, t / (b - a)); } r.push(l); } return r; };
+    const ax = axis(w, W), ay = axis(h, H);
+    for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) { const l = ax[x], o = (y * W + x) * 3; for (let k = 0; k < l.length; k += 2) { const p = (y * w + l[k]) * 3, t = l[k + 1]; tmp[o] += d[p] * t; tmp[o + 1] += d[p + 1] * t; tmp[o + 2] += d[p + 2] * t; } }
+    for (let y = 0; y < H; y++) { const l = ay[y]; for (let k = 0; k < l.length; k += 2) { const p0 = l[k] * W * 3, t = l[k + 1], o0 = y * W * 3; for (let x = 0; x < W * 3; x++) out[o0 + x] += tmp[p0 + x] * t; } }
+    return { w: W, h: H, d: out };
+  }
+  function pad(im, p) {
+    const W = im.w + 2 * p, H = im.h + 2 * p, d = new Float32Array(W * H * 3);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = Math.max(0, Math.min(im.w - 1, x - p)), sy = Math.max(0, Math.min(im.h - 1, y - p)), a = (sy * im.w + sx) * 3, b = (y * W + x) * 3; d[b] = im.d[a]; d[b + 1] = im.d[a + 1]; d[b + 2] = im.d[a + 2]; }
+    return { w: W, h: H, d };
+  }
+
+  /* ---------- cutting a piece out ---------- */
+  function component(m, w, h, seed) { // flood fill, 4-connected
+    const out = new Uint8Array(w * h), st = [seed]; out[seed] = 1; let n = 0, edge = 0;
+    while (st.length) { const p = st.pop(); n++; const x = p % w, y = (p / w) | 0; if (!x || !y || x === w - 1 || y === h - 1) edge++;
+      if (x && m[p - 1] && !out[p - 1]) { out[p - 1] = 1; st.push(p - 1); } if (x < w - 1 && m[p + 1] && !out[p + 1]) { out[p + 1] = 1; st.push(p + 1); }
+      if (y && m[p - w] && !out[p - w]) { out[p - w] = 1; st.push(p - w); } if (y < h - 1 && m[p + w] && !out[p + w]) { out[p + w] = 1; st.push(p + w); } }
+    return { m: out, n, edge };
+  }
+  function morph(m, w, h, r, grow) { // square structuring element
+    const t = new Uint8Array(w * h), o = new Uint8Array(w * h), hit = grow ? 1 : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 1 - hit; for (let k = Math.max(0, x - r); k <= Math.min(w - 1, x + r); k++) if (m[y * w + k] === hit) { v = hit; break; } t[y * w + x] = v; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 1 - hit; for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) if (t[k * w + x] === hit) { v = hit; break; } o[y * w + x] = v; }
+    return o;
+  }
+  function crop(im, cx, cy, r, n) { // square crop resampled to n x n; null if outside
+    const x0 = Math.round(cx - r), y0 = Math.round(cy - r), s = Math.round(2 * r);
+    if (x0 < 0 || y0 < 0 || x0 + s > im.w || y0 + s > im.h) return null;
+    const d = new Float32Array(s * s * 3);
+    for (let y = 0; y < s; y++) d.set(im.d.subarray(((y0 + y) * im.w + x0) * 3, ((y0 + y) * im.w + x0 + s) * 3), y * s * 3);
+    return resize({ w: s, h: s, d }, n, n);
+  }
+  const med = a => { a.sort((x, y) => x - y); return a[a.length >> 1]; };
+  function trySeg(im, cx, cy, r) {
+    const n = 110, c = crop(im, cx, cy, r, n); if (!c) return null;
+    const B = [[], [], []];
+    for (let i = 0; i < n; i++) for (let k = 0; k < 5; k++) for (const p of [k * n + i, (n - 1 - k) * n + i, i * n + k, i * n + n - 1 - k]) for (let q = 0; q < 3; q++) B[q].push(c.d[p * 3 + q]);
+    const bg = B.map(v => med(v.slice()));
+    const dist = p => Math.hypot(.8 * (c.d[p * 3] - bg[0]), 1.6 * (c.d[p * 3 + 1] - bg[1]), 1.6 * (c.d[p * 3 + 2] - bg[2]));
+    const D = new Float32Array(n * n); for (let p = 0; p < n * n; p++) D[p] = dist(p);
+    const bd = []; for (let i = 0; i < n; i++) for (let k = 0; k < 5; k++) bd.push(D[k * n + i], D[(n - 1 - k) * n + i], D[i * n + k], D[i * n + n - 1 - k]);
+    bd.sort((a, b) => a - b); const spread = bd[bd.length * .9 | 0];
+    // Otsu on distance
+    const H = new Float64Array(100); for (const v of D) H[Math.min(99, v | 0)]++;
+    let tot = 0; H.forEach((v, i) => tot += v * i); let wb = 0, sb = 0, best = 0, th = 10;
+    for (let i = 0; i < 99; i++) { wb += H[i]; sb += H[i] * i; const wf = n * n - wb; if (!wb || !wf) continue; const v = wb * wf * (sb / wb - (tot - sb) / wf) ** 2; if (v > best) { best = v; th = i; } }
+    th = Math.max(8, Math.min(th * .8, 26), Math.min(spread * 1.15, 22));
+    let m = new Uint8Array(n * n); for (let p = 0; p < n * n; p++) m[p] = D[p] > th ? 1 : 0;
+    m = morph(morph(m, n, n, 1, false), n, n, 1, true);
+    let seed = -1, bd2 = 1e9; for (let y = 25; y < n - 25; y++) for (let x = 25; x < n - 25; x++) if (m[y * n + x]) { const q = (x - n / 2) ** 2 + (y - n / 2) ** 2; if (q < bd2) { bd2 = q; seed = y * n + x; } }
+    if (seed < 0) return null;
+    const co = component(m, n, n, seed);
+    if (co.edge > 2) return null;
+    // fill holes
+    const inv = new Uint8Array(n * n); for (let p = 0; p < n * n; p++) inv[p] = co.m[p] ? 0 : 1;
+    const out = component(inv, n, n, 0).m; let area = 0, sx = 0, sy = 0; const mk = new Uint8Array(n * n);
+    for (let p = 0; p < n * n; p++) if (!out[p]) { mk[p] = 1; area++; sx += p % n; sy += (p / n) | 0; }
+    const f = area / (n * n); if (f < .08 || f > .62) return null;
+    // contrast right at the outline: inside ring vs outside ring
+    const er = morph(mk, n, n, 2, false), di = morph(mk, n, n, 3, true); let a = 0, na = 0, b = 0, nb = 0;
+    for (let p = 0; p < n * n; p++) { if (mk[p] && !er[p]) { a += D[p]; na++; } else if (di[p] && !mk[p]) { b += D[p]; nb++; } }
+    return { c, mk, n, r, cx, cy, area, mx: cx + (sx / area - n / 2) * 2 * r / n, my: cy + (sy / area - n / 2) * 2 * r / n, score: (a / na - b / nb) / (6 + spread), th };
+  }
+  function segment(im, x, y) { // im: photo in Lab; x,y: tapped point
+    let best = null; const min = Math.min(im.w, im.h);
+    for (let r = min * .035; r < min * .5; r *= 1.12) { const s = trySeg(im, x, y, r); if (s && (!best || s.score > best.score)) best = s; }
+    if (!best) return null;
+    // second pass, centred on the piece, higher resolution result
+    const R = best.r * Math.sqrt(best.area / (best.n * best.n) / .33);
+    for (const k of [1, 1.12, .92, 1.25]) { const s = trySeg(im, best.mx, best.my, R * k); if (s && s.area * s.r * s.r > .7 * best.area * best.r * best.r && s.score > .6 * best.score) { best = s; break; } }
+    best.inner = morph(best.mk, best.n, best.n, 2, false);
+    best.body = Math.sqrt(best.area); best.angle = gridAngle(best.mk, best.n);
+    return best;
+  }
+  function gridAngle(mk, n) { // outline direction modulo 90 degrees, from smoothed mask gradients
+    const h = new Float64Array(90), g = new Float32Array(n * n), R = 2;
+    for (let y = R; y < n - R; y++) for (let x = R; x < n - R; x++) { let s = 0; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) s += mk[(y + j) * n + x + i]; g[y * n + x] = s; }
+    for (let y = 4; y < n - 4; y++) for (let x = 4; x < n - 4; x++) { const p = y * n + x, a = g[p + 1] - g[p - 1], b = g[p + n] - g[p - n], m = Math.hypot(a, b); if (m > 2) h[(Math.round(Math.atan2(b, a) * 180 / Math.PI) % 90 + 90) % 90] += m; }
+    let bi = 0, bv = -1; for (let a = 0; a < 90; a++) { let v = 0; for (let k = -9; k <= 9; k++) v += h[(a + k + 90) % 90] * Math.exp(-k * k / 25); if (v > bv) { bv = v; bi = a; } }
+    return bi;
+  }
+
+  /* ---------- matching ---------- */
+  const WL = .6, CW = .01;
+  function template(seg, deg, body) { // piece turned by -deg, scaled so sqrt(area)=body
+    const k = seg.body / body, R = Math.ceil(body * .95), t = deg * Math.PI / 180, co = Math.cos(t), si = Math.sin(t), { n } = seg, S = Math.max(2, Math.min(5, Math.round(k)));
+    let sx = 0, sy = 0; for (let p = 0; p < n * n; p++) if (seg.mk[p]) { sx += p % n; sy += (p / n) | 0; } const cx = sx / seg.area, cy = sy / seg.area;
+    const X = [], Y = [], V = [];
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+      let l = 0, a = 0, b = 0, c = 0;
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const u = (x + (i + .5) / S - .5) * k, v = (y + (j + .5) / S - .5) * k, px = Math.round(cx + co * u - si * v), py = Math.round(cy + si * u + co * v);
+        if (px < 0 || py < 0 || px >= n || py >= n) continue; const p = py * n + px; if (!seg.inner[p]) continue; l += seg.c.d[p * 3]; a += seg.c.d[p * 3 + 1]; b += seg.c.d[p * 3 + 2]; c++; }
+      if (c >= S * S * .6) { X.push(x); Y.push(y); V.push(l / c, a / c, b / c); }
+    }
+    const N = X.length, mu = [0, 0, 0]; for (let i = 0; i < N; i++) for (let q = 0; q < 3; q++) mu[q] += V[i * 3 + q] / N;
+    const T = new Float32Array(N * 3); let vt = 0; for (let i = 0; i < N; i++) for (let q = 0; q < 3; q++) { const v = V[i * 3 + q] - mu[q], w = q ? 1 : WL; vt += w * v * v / N; T[i * 3 + q] = w * v / N; }
+    return { X, Y, N, T, mu, vt, R };
+  }
+  const colour = (dl, da, db) => CW * Math.sqrt(.12 * dl * dl + da * da + db * db);
+  // Scans the whole (padded) lid with one template. Local mean/variance come from box sums.
+  function scan(L, box, tp, keep) {
+    const { w, h, d } = L, { N, T, mu, vt, R } = tp, off = new Int32Array(N); for (let i = 0; i < N; i++) off[i] = (tp.Y[i] * w + tp.X[i]) * 3;
+    const S = new Float32Array(w * h).fill(-9);
+    for (let y = R; y < h - R; y++) for (let x = R; x < w - R; x++) {
+      const p = y * w + x, o = p * 3; let c = 0;
+      for (let i = 0, j = 0; i < N; i++, j += 3) { const q = o + off[i]; c += d[q] * T[j] + d[q + 1] * T[j + 1] + d[q + 2] * T[j + 2]; }
+      S[p] = c / Math.sqrt((vt + 3) * (box.v[p] + 3)) - colour(box.m[o] - mu[0], box.m[o + 1] - mu[1], box.m[o + 2] - mu[2]);
+    }
+    const c = [];
+    for (let y = R; y < h - R; y++) for (let x = R; x < w - R; x++) { const p = y * w + x, v = S[p]; if (v > S[p - 1] && v >= S[p + 1] && v > S[p - w] && v >= S[p + w]) c.push([v, x, y]); }
+    return c.sort((a, b) => b[0] - a[0]).slice(0, keep);
+  }
+  function boxStats(L, r) {
+    const { w, h, d } = L, I = [0, 1, 2, 3].map(() => new Float64Array((w + 1) * (h + 1)));
+    for (let y = 0; y < h; y++) { const s = [0, 0, 0, 0]; for (let x = 0; x < w; x++) { const o = (y * w + x) * 3, l = d[o], a = d[o + 1], b = d[o + 2]; s[0] += l; s[1] += a; s[2] += b; s[3] += WL * l * l + a * a + b * b; for (let q = 0; q < 4; q++) I[q][(y + 1) * (w + 1) + x + 1] = I[q][y * (w + 1) + x + 1] + s[q]; } }
+    const m = new Float32Array(w * h * 3), v = new Float32Array(w * h), W = w + 1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1), n = (x1 - x0) * (y1 - y0), g = q => (I[q][y1 * W + x1] - I[q][y0 * W + x1] - I[q][y1 * W + x0] + I[q][y0 * W + x0]) / n, a = g(0), b = g(1), c = g(2), p = y * w + x;
+      m[p * 3] = a; m[p * 3 + 1] = b; m[p * 3 + 2] = c; v[p] = Math.max(0, g(3) - WL * a * a - b * b - c * c); }
+    return { m, v };
+  }
+  function exact(L, tp, x, y) { // exact masked score at one position
+    const { w, h, d } = L, { N, T, mu, vt, R } = tp; if (x < R || y < R || x >= w - R || y >= h - R) return -9;
+    let c = 0, a = 0, b = 0, e = 0, s = 0; const o = (y * w + x) * 3;
+    for (let i = 0, j = 0; i < N; i++, j += 3) { const q = o + (tp.Y[i] * w + tp.X[i]) * 3, u = d[q], f = d[q + 1], g = d[q + 2]; c += u * T[j] + f * T[j + 1] + g * T[j + 2]; a += u; b += f; e += g; s += WL * u * u + f * f + g * g; }
+    a /= N; b /= N; e /= N; const vs = Math.max(0, s / N - WL * a * a - b * b - e * e);
+    return c / Math.sqrt((vt + 3) * (vs + 3)) - colour(a - mu[0], b - mu[1], e - mu[2]);
+  }
+  function prepare(lab, pieces) { // lid pyramid; body = average piece size in lid pixels
+    const body = Math.sqrt(lab.w * lab.h / pieces), mk = b => { const s = b / body, W = Math.round(lab.w * s), H = Math.round(lab.h * s), p = Math.ceil(b * .75), L = pad(resize(lab, W, H), p); L.p = p; L.s = s; return L; };
+    const cb = 11, fb = 18, C = mk(cb), F = mk(fb); C.box = boxStats(C, 5);
+    return { C, F, cb, fb };
+  }
+  function jobs(seg) { const j = []; for (let q = 0; q < 4; q++) for (const da of [-8, -4, 0, 4, 8]) for (const s of [.93, 1.07]) j.push([seg.angle + da + 90 * q, s]); return j; }
+  function coarse(P, seg, job) { return scan(P.C, P.C.box, template(seg, job[0], P.cb * job[1]), 14).map(c => [...c, job[0], job[1]]); }
+  function refine(P, seg, cands, top) {
+    cands.sort((a, b) => b[0] - a[0]); const { C, F } = P, k = F.s / C.s, cache = {}, tpl = (a, s) => cache[a + '_' + s.toFixed(3)] ??= template(seg, a, P.fb * s), res = [];
+    for (const [, x, y, a, s] of cands.slice(0, 220)) {
+      let X = Math.round((x - C.p) * k + F.p), Y = Math.round((y - C.p) * k + F.p), b = [-9, X, Y, a, s];
+      const st = Math.ceil(k / 2); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const v = exact(F, tpl(a, s), X + i * st, Y + j * st); if (v > b[0]) b = [v, X + i * st, Y + j * st, a, s]; }
+      res.push(b);
+    }
+    res.sort((a, b) => b[0] - a[0]);
+    const fin = res.slice(0, 70).map(b => { for (let it = 0, go = true; it < 14 && go; it++) { go = false; for (const [i, j, da, ds] of [[1, 0, 0, 0], [-1, 0, 0, 0], [0, 1, 0, 0], [0, -1, 0, 0], [0, 0, 2, 0], [0, 0, -2, 0], [0, 0, 0, .035], [0, 0, 0, -.035]]) { const s = b[4] + ds; if (s < .85 || s > 1.16) continue; const v = exact(F, tpl(b[3] + da, s), b[1] + i, b[2] + j); if (v > b[0] + 1e-4) { b = [v, b[1] + i, b[2] + j, b[3] + da, s]; go = true; } } } return b; }).sort((a, b) => b[0] - a[0]);
+    const out = []; for (const b of fin) if (out.every(o => Math.hypot(o[1] - b[1], o[2] - b[2]) > P.fb * .8)) { out.push(b); if (out.length >= top) break; }
+    const W = F.w - 2 * F.p, H = F.h - 2 * F.p;
+    return out.map(b => ({ score: b[0], x: (b[1] - F.p + .5) / W, y: (b[2] - F.p + .5) / H, deg: ((b[3] % 360) + 360) % 360, size: P.fb * b[4] / W }));
+  }
+  return { toLab, resize, segment, prepare, jobs, coarse, refine };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), lid = $('lid'), LW = 2400;
+let pieces = 3000, workers = [], ready = null, photo = null, photoLab = null, seg = null, found = [], sel = 0, mode = '', run = 0, hasLid = false, corners = [], busy = false;
+
+/* ---- saved lid (this browser only) ---- */
+const store = (m, v) => new Promise(r => { try { const q = indexedDB.open('piece-finder', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onerror = () => r(null);
+  q.onsuccess = () => { const s = q.result.transaction('s', m === 'get' ? 'readonly' : 'readwrite').objectStore('s'), x = m === 'get' ? s.get('lid') : s.put(v, 'lid'); x.onsuccess = () => r(x.result); x.onerror = () => r(null); }; } catch { r(null); } });
+
+/* ---- workers: each keeps its own copy of the prepared lid ---- */
+const wsrc = $('core').textContent + `
+let P, seg; onmessage = e => { const m = e.data; let r = 1;
+  if (m.lid) P = Core.prepare(m.lid, m.pieces);
+  else if (m.seg) seg = m.seg;
+  else if (m.job) r = Core.coarse(P, seg, m.job);
+  else if (m.cands) r = Core.refine(P, seg, m.cands, 6);
+  postMessage(r); };`;
+function ask(w, m) { const go = () => new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = no; w.postMessage(m); }); return w.q = (w.q || Promise.resolve()).then(go, go); } // one request at a time per worker
+function setLid() {
+  const c = lid.getContext('2d', { willReadFrequently: true }), lab = Core.toLab(c.getImageData(0, 0, lid.width, lid.height).data, lid.width, lid.height);
+  const s = Core.resize(lab, 240, Math.round(240 * lid.height / lid.width)); let g = 0; for (let i = 0; i < s.d.length; i += 3) if (s.d[i] > 93) g++; $('glare').hidden = g / (s.w * s.h) < .003;
+  const small = Core.resize(lab, Math.min(lid.width, Math.round(18.5 * Math.sqrt(pieces * lid.width / lid.height))), Math.round(Math.min(lid.width, Math.round(18.5 * Math.sqrt(pieces * lid.width / lid.height))) * lid.height / lid.width));
+  if (!workers.length) { const u = URL.createObjectURL(new Blob([wsrc], { type: 'text/javascript' })); for (let i = 0; i < Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)); i++) workers.push(new Worker(u)); }
+  ready = Promise.all(workers.map(w => ask(w, { lid: small, pieces }))); ready.catch(() => {});
+}
+
+/* ---- pictures ---- */
+async function load(file, max) {
+  const u = URL.createObjectURL(file), im = new Image(); im.src = u;
+  try { await im.decode(); } catch { URL.revokeObjectURL(u); throw Error('This picture could not be opened. Try a JPEG or PNG.'); }
+  const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); return c;
+}
+function show(id) { for (const s of ['home', 'work', 'lidPick']) $(s).hidden = s !== id; $('lidBtn').hidden = id !== 'home'; $('lidBack').hidden = !hasLid; scrollTo(0, 0); }
+function say(t, x) { $('wTitle').textContent = t; $('wText').textContent = x; }
+function stage(c) { const p = $('photo'); p.width = c.width; p.height = c.height; p.getContext('2d').drawImage(c, 0, 0); photo = c; $('quad').setAttribute('points', ''); }
+
+/* ---- finding a piece ---- */
+async function pieceIn(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  mode = 'piece'; run++; $('lidOpts').hidden = $('ok').hidden = $('bar').hidden = true; document.querySelectorAll('.h').forEach(h => h.remove());
+  try { const c = await load(f, 2000); stage(c); photoLab = Core.toLab(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height); show('work'); say('Tap the piece', 'Several pieces in the photo? Tap the one you want.'); }
+  catch (x) { $('tip').textContent = x.message; }
+}
+$('pieceFile').onchange = $('pieceFile2').onchange = pieceIn;
+$('stage').onclick = async e => {
+  if (mode !== 'piece' || busy) return; const b = $('photo').getBoundingClientRect(), k = photo.width / b.width, x = (e.clientX - b.left) * k, y = (e.clientY - b.top) * k;
+  busy = true; const mine = run; say('Cutting out the piece', ''); await new Promise(r => setTimeout(r, 30));
+  seg = Core.segment(photoLab, x, y);
+  if (!seg) { busy = false; return say('Could not cut that piece out', 'Tap its middle again. If that fails, retake the photo on a plain cloth in a clearly different colour, with space around the piece.'); }
+  const g = $('photo').getContext('2d'), q = 2 * seg.r / seg.n, t = document.createElement('canvas'); t.width = t.height = seg.n; const id = new ImageData(seg.n, seg.n);
+  for (let p = 0; p < seg.mk.length; p++) { id.data.set(seg.mk[p] ? [0, 0, 0, 0] : [22, 38, 77, 200], p * 4); } t.getContext('2d').putImageData(id, 0, 0);
+  const cx = Math.round(seg.cx - seg.r), cy = Math.round(seg.cy - seg.r); g.drawImage(photo, 0, 0); g.drawImage(t, cx, cy, q * seg.n, q * seg.n); g.strokeStyle = '#ffb03b'; g.lineWidth = 5; g.strokeRect(cx, cy, q * seg.n, q * seg.n);
+  $('bar').hidden = false; const bar = $('bar').firstChild; bar.style.width = 0; say('Searching the puzzle picture', '');
+  try {
+    await ready; await Promise.all(workers.map(w => ask(w, { seg })));
+    const jobs = Core.jobs(seg), all = jobs.length, c = []; let done = 0;
+    await Promise.all(workers.map(async w => { while (jobs.length && mine === run) { c.push(...await ask(w, { job: jobs.shift() })); bar.style.width = ++done / all * 100 + '%'; } }));
+    if (mine === run) { const f = await ask(workers[0], { cands: c }); if (mine === run) { found = f; results(); } }
+  } catch (x) { say('The search stopped', 'Reload the page and try again. ' + (x.message || '')); }
+  busy = false;
+};
+function results() {
+  show('home'); $('result').hidden = false; $('start').after($('result')); $('map').after($('result'));
+  const [a, b] = found, clear = a.score >= .5 && a.score - (b?.score ?? 0) > .05;
+  $('verdict').textContent = clear ? 'It most likely goes here' : a.score >= .5 ? 'Several spots fit. Compare them' : 'Not sure about this one';
+  $('verdict').dataset.weak = a.score < .5 ? 'Weak matches only. The piece may come from a plain area, or this picture may be too small or differ from your puzzle. ' : '';
+  $('pins').innerHTML = found.map((f, i) => `<button class="pin" data-i="${i}" style="left:${f.x * 100}%;top:${f.y * 100}%" aria-label="Spot ${i + 1}"><i>${i + 1}</i></button>`).join('');
+  $('alts').innerHTML = found.map((f, i) => `<button data-i="${i}" aria-label="Compare spot ${i + 1}"><canvas width="150" height="150"></canvas><b>${i + 1}</b></button>`).join('');
+  $('alts').querySelectorAll('canvas').forEach((c, i) => spot(c, found[i])); pick(0);
+}
+function spot(c, f) { const s = f.size * lid.width * 2.1, g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#16264d'; g.fillRect(0, 0, c.width, c.height); g.drawImage(lid, f.x * lid.width - s / 2, f.y * lid.height - s / 2, s, s, 0, 0, c.width, c.height); }
+function pick(i) {
+  sel = i; const f = found[i]; for (const b of document.querySelectorAll('[data-i]')) b.classList.toggle('on', +b.dataset.i === i);
+  spot($('cl'), f);
+  const c = $('cp'), g = c.getContext('2d'), q = 2 * seg.r / seg.n, body = seg.body * q, z = c.width / 2.1 / body; let sx = 0, sy = 0; for (let p = 0; p < seg.mk.length; p++) if (seg.mk[p]) { sx += p % seg.n; sy += p / seg.n | 0; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#16264d'; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height / 2); g.rotate(-f.deg * Math.PI / 180); g.scale(z, z); g.translate(-(seg.cx - seg.r + (sx / seg.area + .5) * q), -(seg.cy - seg.r + (sy / seg.area + .5) * q)); g.drawImage(photo, 0, 0);
+  const cols = Math.sqrt(pieces * lid.width / lid.height), rows = pieces / cols;
+  $('where').textContent = $('verdict').dataset.weak + `Spot ${i + 1}: about piece ${Math.ceil(f.x * cols)} from the left and ${Math.ceil(f.y * rows)} from the top.`;
+}
+for (const id of ['pins', 'alts']) $(id).onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); };
+
+/* ---- setting the puzzle picture ---- */
+$('lidBtn').onclick = () => show('lidPick'); $('lidBack').onclick = () => show('home'); $('cancel').onclick = () => { const back = mode === 'lid' ? 'lidPick' : 'home'; mode = ''; run++; document.querySelectorAll('.h').forEach(h => h.remove()); $('result').hidden = true; $('pins').innerHTML = ''; show(back); };
+async function lidIn(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { trim(await load(f, 3600), [[.1, .1], [.9, .1], [.9, .9], [.1, .9]]); } catch (x) { $('found').textContent = x.message; }
+}
+function trim(c, start) { // corner step, shared by found pictures and own ones
+  stage(c); mode = 'lid'; $('n').value = pieces; $('lidOpts').hidden = $('ok').hidden = false; $('bar').hidden = true; show('work');
+  say('Drag the dots to the picture’s corners', 'Mark only the puzzle picture itself, without the box or a border. If the dots already fit, just continue.');
+  corners = start; document.querySelectorAll('.h').forEach(h => h.remove());
+  corners.forEach((c, i) => { const h = document.createElement('div'); h.className = 'h'; $('stage').append(h);
+    h.onpointerdown = e => { h.setPointerCapture(e.pointerId); const b = $('photo').getBoundingClientRect(), dx = e.clientX - b.left - corners[i][0] * b.width, dy = e.clientY - b.top - corners[i][1] * b.height;
+      h.onpointermove = e => { corners[i] = [(e.clientX - b.left - dx) / b.width, (e.clientY - b.top - dy) / b.height].map(v => Math.max(0, Math.min(1, v))); draw(); loupe(i); }; loupe(i); };
+    h.onpointerup = h.onpointercancel = () => { h.onpointermove = null; $('loupe').hidden = true; }; }); draw();
+}
+function draw() { const b = $('photo').getBoundingClientRect(); document.querySelectorAll('.h').forEach((h, i) => { h.style.left = corners[i][0] * 100 + '%'; h.style.top = corners[i][1] * 100 + '%'; }); $('quad').setAttribute('points', mode === 'lid' ? corners.map(c => c[0] * b.width + ',' + c[1] * b.height).join(' ') : ''); }
+addEventListener('resize', () => { if (mode === 'lid') draw(); });
+function loupe(i) { const l = $('loupe'), g = l.getContext('2d'), [x, y] = corners[i], s = photo.width / 9; l.hidden = false; l.style.left = x < .5 ? 'auto' : '8px'; l.style.right = x < .5 ? '8px' : 'auto'; g.fillStyle = '#000'; g.fillRect(0, 0, 240, 240); g.drawImage(photo, x * photo.width - s / 2, y * photo.height - s / 2, s, s, 0, 0, 240, 240); g.strokeStyle = '#ffb03b'; g.lineWidth = 3; g.beginPath(); g.moveTo(120, 90); g.lineTo(120, 150); g.moveTo(90, 120); g.lineTo(150, 120); g.stroke(); }
+$('lidFile').onchange = lidIn;
+
+/* ---- finding the puzzle picture by name ---- */
+const API = location.hostname === 'localhost' ? 'http://localhost:8787' : 'https://bkaanp-proxy.batuhan-kaan-piskin.workers.dev';
+let look = 0, urls = [];
+$('find').onsubmit = async e => {
+  e.preventDefault(); const q = $('q').value.trim(), out = $('found'), mine = ++look; if (q.length < 3) { out.textContent = 'Enter the name of the puzzle first.'; return; }
+  $('q').blur(); $('go').disabled = true; $('hits').replaceChildren(); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; out.textContent = 'Looking for this puzzle online. This can take up to half a minute.';
+  try {
+    const res = await fetch(API + '/puzzle/search?q=' + encodeURIComponent(q)), d = await res.json().catch(() => ({}));
+    if (!res.ok) throw Error(res.status === 429 ? 'Too many searches at once. Try again in a minute.' : 'The search is not available right now. Try again later or use your own picture.');
+    if (d.pieces) pieces = d.pieces; else { const m = q.match(/\b(\d{2,5})\b/); if (m && +m[1] >= 20 && +m[1] <= 20000) pieces = +m[1]; }
+    let n = 0; out.textContent = 'Loading pictures of ' + d.title;
+    await Promise.all(d.pictures.map(async p => { try {
+      const r = await fetch(API + p.image); if (!r.ok) return; const b = await r.blob(), u = URL.createObjectURL(b), im = new Image(); im.src = u; await im.decode();
+      if (mine !== look || Math.min(im.naturalWidth, im.naturalHeight) < 350) return URL.revokeObjectURL(u); urls.push(u); n++;
+      const w = im.naturalWidth, h = im.naturalHeight, px = Math.sqrt(w * h / pieces), low = px < 15, x = document.createElement('button'), s = document.createElement('span'), t = document.createElement('small');
+      im.alt = ''; s.textContent = p.title.slice(0, 80); t.textContent = (p.kind === 'artwork' ? 'Artwork scan, edges may differ' : new URL(p.page).hostname.replace(/^www\./, '')) + (low ? ' · too small for good matches' : px < 24 ? ' · small, less exact' : ''); t.className = low ? 'low' : '';
+      x.append(im, s, t); x.dataset.px = low ? 0 : 1; x.onclick = async () => trim(await load(b, 3600), border(await load(b, 400))); const first = low ? null : [...$('hits').children].find(c => c.dataset.px === '0'); $('hits').insertBefore(x, first || null);
+    } catch {} }));
+    if (mine === look) out.textContent = n ? 'Tap the picture that matches your box: ' + d.title : 'No usable picture found. Add the brand and number of pieces, or use your own picture.';
+  } catch (x) { if (mine === look) out.textContent = x instanceof TypeError ? 'The search could not be reached. Check your connection or use your own picture.' : x.message; }
+  if (mine === look) $('go').disabled = false;
+};
+function border(c) { // plain light border around product pictures: start the dots inside it
+  const { width: w, height: h } = c, d = c.getContext('2d').getImageData(0, 0, w, h).data, on = (x, y) => { const p = (y * w + x) * 4; return Math.min(d[p], d[p + 1], d[p + 2]) < 236; };
+  const col = x => { let n = 0; for (let y = 0; y < h; y++) n += on(x, y); return n > h * .12; }, row = y => { let n = 0; for (let x = 0; x < w; x++) n += on(x, y); return n > w * .12; };
+  let l = 0, r = w - 1, t = 0, b = h - 1; while (l < r && !col(l)) l++; while (r > l && !col(r)) r--; while (t < b && !row(t)) t++; while (b > t && !row(b)) b--;
+  if (r - l < w * .3 || b - t < h * .3) { l = t = 0; r = w - 1; b = h - 1; }
+  return [[l / w, t / h], [(r + 1) / w, t / h], [(r + 1) / w, (b + 1) / h], [l / w, (b + 1) / h]];
+}
+$('ok').onclick = async () => {
+  const n = +$('n').value; if (!(n >= 20 && n <= 20000)) return say('Check the number of pieces', 'It should be between 20 and 20,000.');
+  say('Preparing the picture', ''); await new Promise(r => setTimeout(r, 30));
+  const q = corners.map(c => [c[0] * photo.width, c[1] * photo.height]), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), ar = (d(q[0], q[1]) + d(q[3], q[2])) / (d(q[0], q[3]) + d(q[1], q[2]));
+  if (!(ar > .2 && ar < 5)) return say('Check the corners', 'They should form a rectangle around the picture.');
+  const W = Math.round(ar >= 1 ? LW : LW * ar), H = Math.round(W / ar), [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, D = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / D, h = (dx1 * sy - sx * dy1) / D;
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = y1 - y0 + g * y1, e = y3 - y0 + h * y3, S = photo.getContext('2d').getImageData(0, 0, photo.width, photo.height).data, O = new ImageData(W, H), w = photo.width;
+  for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) { const u = (x + .5) / W, v = (y + .5) / H, z = g * u + h * v + 1, X = Math.max(0, Math.min(w - 1.01, (a * u + b * v + x0) / z - .5)), Y = Math.max(0, Math.min(photo.height - 1.01, (c * u + e * v + y0) / z - .5)), i = X | 0, j = Y | 0, s = X - i, t = Y - j, p = (j * w + i) * 4;
+    for (let k = 0; k < 3; k++) O.data[o + k] = (S[p + k] * (1 - s) + S[p + 4 + k] * s) * (1 - t) + (S[p + w * 4 + k] * (1 - s) + S[p + w * 4 + 4 + k] * s) * t; O.data[o + 3] = 255; }
+  lid.width = W; lid.height = H; lid.getContext('2d').putImageData(O, 0, 0); pieces = n; mode = ''; found = []; $('pins').innerHTML = ''; $('result').hidden = true; document.querySelectorAll('.h').forEach(h => h.remove()); setLid(); hasLid = true; show('home');
+  lid.toBlob(async b => { if (b) store('put', { buf: await b.arrayBuffer(), pieces }); }, 'image/jpeg', .9);
+};
+
+(async () => {
+  const s = await store('get'); if (!s?.buf) return; pieces = s.pieces;
+  const c = await load(new Blob([s.buf], { type: 'image/jpeg' }), 4000); lid.width = c.width; lid.height = c.height; lid.getContext('2d', { willReadFrequently: true }).drawImage(c, 0, 0); setLid(); hasLid = true; show('home');
+})().catch(() => { show('lidPick'); });
+}
+</script>
+</body>
+</html>
