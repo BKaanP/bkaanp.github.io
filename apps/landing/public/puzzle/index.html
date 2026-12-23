@@ -76,14 +76,14 @@ html:has(#zoom[open]){overflow:hidden}
 #view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #zoom button{background:#16264de6;min-width:48px;padding:8px 14px}#zoom button.on{background:var(--hot);color:var(--on);border-color:var(--hot)}
 #zClose{position:absolute;right:12px;top:12px}#zMine{position:absolute;left:12px;top:12px;width:min(30vw,170px);pointer-events:none}#zMine canvas{border:2px solid #fff}#zMine figcaption{color:#fff;background:#16264de6;border-radius:8px;padding:3px 8px;margin-top:4px;text-align:center}
-#zStep{position:absolute;right:12px;bottom:84px;display:grid;gap:8px}#zStep button{font-size:24px;padding:4px}
+#zLay{position:absolute;left:12px;bottom:84px}#zStep{position:absolute;right:12px;bottom:84px;display:grid;gap:8px}#zStep button{font-size:24px;padding:4px}
 #zSpots{position:absolute;left:0;right:0;bottom:16px;display:flex;gap:6px;justify-content:center;pointer-events:none}#zSpots button{pointer-events:auto}
 #zoom #zSpots button{min-width:44px;padding:8px 0}
 </style>
 <dialog id="zoom" aria-label="Puzzle picture, zoomed in">
   <canvas id="view" tabindex="0" role="img" aria-label="Puzzle picture. Drag to move, pinch or scroll to zoom."></canvas>
   <figure id="zMine"><canvas id="zPiece" width="420" height="420"></canvas><figcaption>Your piece</figcaption></figure><button id="zClose">Close</button>
-  <div id="zStep"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button></div><div id="zSpots"></div>
+  <button id="zLay" aria-pressed="false">Lay piece in</button><div id="zStep"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button></div><div id="zSpots"></div>
 </dialog>
 <style>
 #stage{position:relative;background:#000;line-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -373,9 +373,22 @@ function cutOut(c) { // the piece in the middle, with position and size relative
   const m = [0, 0, 0]; let n = 0; for (let p = 0; p < s.mk.length; p++) if (s.inner[p]) { n++; for (let k = 0; k < 3; k++) m[k] += s.c.d[p * 3 + k]; }
   return { s, x: s.mx / c.width, y: s.my / c.width, size: s.body * 2 * s.r / s.n / c.width, mean: m.map(v => v / n), w: c.width };
 }
-function outline(o) {
+const turnFor = deg => { const a = ((-deg % 360) + 540) % 360 - 180; return a === -180 ? 180 : a; }; // clockwise degrees that bring the piece upright
+const turnText = a => Math.abs(a) < 10 ? 'It already lies the right way up' : Math.abs(a) > 170 ? 'Turn it upside down (half a turn)' : `Turn it ${Math.round(Math.abs(a) / 5) * 5}° ${a > 0 ? 'clockwise ↻' : 'counterclockwise ↺'}`;
+const heart = s => { let x = 0, y = 0; for (let p = 0; p < s.mk.length; p++) if (s.mk[p]) { x += p % s.n; y += p / s.n | 0; } return [x / s.area, y / s.area]; };
+function turned(ref, now) { // how far the piece in now is turned clockwise against ref, and how alike the two look
+  const [ax, ay] = heart(ref), [bx, by] = heart(now), pts = []; for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) if (x * x + y * y < 66) pts.push([x / 19, y / 19]);
+  const read = (s, cx, cy, deg) => { const t = deg * Math.PI / 180, c = Math.cos(t) * s.body, q = Math.sin(t) * s.body, v = []; for (const [x, y] of pts) { const X = Math.round(cx + c * x - q * y), Y = Math.round(cy + q * x + c * y), p = Math.max(0, Math.min(s.n - 1, Y)) * s.n + Math.max(0, Math.min(s.n - 1, X)); v.push(s.c.d[p * 3], s.c.d[p * 3 + 1], s.c.d[p * 3 + 2]); }
+    const m = [0, 0, 0]; v.forEach((a, i) => m[i % 3] += a / pts.length); let n = 0; const o = v.map((a, i) => { const d = a - m[i % 3]; n += d * d; return d; }); n = Math.sqrt(n) || 1; return o.map(a => a / n); };
+  const a = read(ref, ax, ay, 0); let best = { fit: -1, by: 0 }; for (let k = 0; k < 4; k++) for (const e of [-8, -4, 0, 4, 8]) { const d = now.angle - ref.angle + 90 * k + e, fit = match(a, read(now, bx, by, d)); if (fit > best.fit) best = { fit, by: d }; } return best;
+}
+function arrow(o, a) { // curved arrow around the piece: which way and how far to turn it
+  const c = $('mark'), g = c.getContext('2d'), R = Math.min(c.width * .46, o.size * c.width * .95), t0 = -Math.PI / 2, t1 = t0 + a * Math.PI / 180, w = Math.sign(a), X = o.x * c.width, Y = o.y * c.width, e = t1 - w * .16;
+  for (const [col, lw] of [['#16264d', 15], ['#fff', 8]]) { g.strokeStyle = g.fillStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.arc(X, Y, R, t0, e, a < 0); g.stroke(); const k = lw === 15 ? 25 : 18; g.save(); g.translate(X + R * Math.cos(e), Y + R * Math.sin(e)); g.rotate(e + w * Math.PI / 2); g.beginPath(); g.moveTo(k * 1.25, 0); g.lineTo(-k * .5, -k); g.lineTo(-k * .5, k); g.closePath(); g.fill(); g.restore(); }
+}
+function outline(o, good) {
   const c = $('mark'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); $('live').classList.toggle('has', !!o); if (!o) return;
-  const { s } = o, k = c.width / o.w, q = 2 * s.r / s.n * k, X = (s.cx - s.r) * k, Y = (s.cy - s.r) * k; g.fillStyle = '#ffb03b';
+  const { s } = o, k = c.width / o.w, q = 2 * s.r / s.n * k, X = (s.cx - s.r) * k, Y = (s.cy - s.r) * k; g.fillStyle = good ? '#7df0a4' : '#ffb03b';
   for (let y = 1; y < s.n - 1; y++) for (let x = 1; x < s.n - 1; x++) { const p = y * s.n + x; if (s.mk[p] && !(s.mk[p - 1] && s.mk[p + 1] && s.mk[p - s.n] && s.mk[p + s.n])) g.fillRect(X + x * q - 1, Y + y * q - 1, q + 2, q + 2); }
 }
 const still = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < .03 && Math.abs(a.size / b.size - 1) < .08, same = (a, b) => Math.hypot(...a.mean.map((v, i) => v - b.mean[i])) < 7;
@@ -386,20 +399,24 @@ async function liveOn() {
   if (cam || $('home').hidden) return st.getTracks().forEach(t => t.stop());
   const me = cam = { st }, on = () => cam === me, wait = ms => new Promise(r => setTimeout(r, ms)); run++; $('vid').srcObject = st; $('cam').hidden = false; $('start').hidden = $('result').hidden = true; $('pins').innerHTML = ''; scrollTo(0, 0);
   st.getVideoTracks()[0].onended = () => { if (on()) liveOff(); }; await $('vid').play().catch(() => {}); navigator.wakeLock?.request('screen').then(l => on() ? lock = l : l.release(), () => {});
-  let last = null, done = null, gone = 0, tries = 0; hint('Lay one piece in the frame, on plain dark cloth');
+  let last = null, done = null, old = null, gone = 0, tries = 0; hint('Lay one piece in the frame, on plain dark cloth');
   while (on()) {
     await wait(150); if (!on()) return; if (document.hidden || $('zoom').open || !$('vid').videoWidth) { last = null; continue; }
     const o = cutOut(grab(360)); outline(o);
-    if (!o) { last = null; if (++gone > 2 && done) { done = null; tries = 0; hint('Next piece: lay it in the frame'); } continue; }
+    if (!o) { last = null; if (++gone > 2 && done) { old = { done, tries }; done = null; tries = 0; hint('Next piece: lay it in the frame'); } continue; }
     gone = 0; const calm = last && still(o, last); last = o;
     if (done && !same(o, done)) { done = null; tries = 0; }
-    if (done && (tries >= 3 || sure(found))) continue; // this piece is finished
+    if (!done && old && calm && same(o, old.done) && turned(seg, o.s).fit > .8) { done = old.done; tries = old.tries; } // the hand is gone, the same piece lies there again
+    if (done && (tries >= 3 || sure(found))) { // found: now help turning it
+      const t = turned(seg, o.s); if (t.fit < .6) continue; const a = turnFor(found[sel].deg + t.by), good = Math.abs(a) < 10; outline(o, good); if (!good) arrow(o, a);
+      hint((sure(found) ? '' : `Not certain. For spot ${sel + 1}: `) + (good ? `Right way up. It goes to spot ${sel + 1}` : turnText(a))); continue;
+    }
     if (!calm) { if (!done) hint('Hold still'); continue; }
     const c = grab(1000), fine = cutOut(c); if (!fine) continue;
     const keep = [seg, photo]; seg = fine.s; const f = await search(p => { if (!done) hint(`Searching ${Math.round(p * 100)} %`); }, on).catch(() => null); if (!on()) return;
     if (!f) { [seg, photo] = keep; hint('The search stopped. Reload the page and try again.'); await wait(1500); continue; }
     tries++; if (done && f[0].score <= found[0].score) { [seg, photo] = keep; } else { found = f; photo = c; results(); }
-    done = o; last = null; hint(sure(found) ? 'Found. Lay down the next piece' : tries < 3 ? 'Not sure yet, looking again' : 'Not certain. Compare the spots, or turn the piece a little');
+    done = o; old = null; last = null; if (!sure(found) && tries < 3) hint('Not sure yet, looking again');
   }
 }
 function liveOff() { const c = cam; cam = null; if (!c) return; run++; c.st.getTracks().forEach(t => t.stop()); $('vid').srcObject = null; lock?.release().catch(() => {}); lock = null; outline(null); $('cam').hidden = true; $('start').hidden = false; }
@@ -420,19 +437,27 @@ function pick(i) {
   const c = $('cp'), g = c.getContext('2d'), q = 2 * seg.r / seg.n, body = seg.body * q, z = c.width / 2.1 / body; let sx = 0, sy = 0; for (let p = 0; p < seg.mk.length; p++) if (seg.mk[p]) { sx += p % seg.n; sy += p / seg.n | 0; }
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#16264d'; g.fillRect(0, 0, c.width, c.height); g.translate(c.width / 2, c.height / 2); g.rotate(-f.deg * Math.PI / 180); g.scale(z, z); g.translate(-(seg.cx - seg.r + (sx / seg.area + .5) * q), -(seg.cy - seg.r + (sy / seg.area + .5) * q)); g.drawImage(photo, 0, 0);
   const cols = Math.sqrt(pieces * lid.width / lid.height), rows = pieces / cols;
-  $('where').textContent = $('verdict').dataset.weak + `Spot ${i + 1}: about piece ${Math.ceil(f.x * cols)} from the left and ${Math.ceil(f.y * rows)} from the top.`;
+  $('where').textContent = $('verdict').dataset.weak + `Spot ${i + 1}: about piece ${Math.ceil(f.x * cols)} from the left and ${Math.ceil(f.y * rows)} from the top.` + (cam ? '' : ` ${turnText(turnFor(f.deg))}.`);
 }
 for (const id of ['pins', 'alts']) $(id).onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); };
 
 /* ---- zoom view: z.x, z.y is the lid point in the middle, z.k the screen pixels per lid pixel ---- */
 let z = null; const fingers = new Map();
+function loose() { // the piece alone, without the cloth, with its centre and its size in this picture
+  const n = 440, k = n / seg.n, c = document.createElement('canvas'), m = document.createElement('canvas'), id = new ImageData(seg.n, seg.n); c.width = c.height = n; m.width = m.height = seg.n;
+  for (let p = 0; p < seg.mk.length; p++) id.data[p * 4 + 3] = seg.mk[p] ? 255 : 0; m.getContext('2d').putImageData(id, 0, 0);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(photo, seg.cx - seg.r, seg.cy - seg.r, 2 * seg.r, 2 * seg.r, 0, 0, n, n); g.globalCompositeOperation = 'destination-in'; g.drawImage(m, 0, 0, n, n);
+  const [x, y] = heart(seg); return { c, x: (x + .5) * k, y: (y + .5) * k, body: seg.body * k };
+}
 function zDraw() {
   if (!z) return; const v = $('view'), b = v.getBoundingClientRect(), r = Math.min(3, devicePixelRatio || 1); if (!b.width) return;
   const least = Math.min(b.width / lid.width, b.height / lid.height); z.k = Math.max(least, Math.min(z.most, z.k));
   for (const [a, n, l] of [['x', b.width, lid.width], ['y', b.height, lid.height]]) { const h = n / 2 / z.k; z[a] = 2 * h >= l ? l / 2 : Math.max(h * .5, Math.min(l - h * .5, z[a])); }
   if (v.width !== Math.round(b.width * r) || v.height !== Math.round(b.height * r)) { v.width = Math.round(b.width * r); v.height = Math.round(b.height * r); }
   const g = v.getContext('2d'), X = p => (p - z.x) * z.k + b.width / 2, Y = p => (p - z.y) * z.k + b.height / 2; g.setTransform(r, 0, 0, r, 0, 0); g.imageSmoothingQuality = 'high'; g.fillStyle = '#16264d'; g.fillRect(0, 0, b.width, b.height); g.drawImage(lid, X(0), Y(0), lid.width * z.k, lid.height * z.k);
-  z.list.forEach((f, i) => { if (i !== z.i) zSpot(g, X(f.x * lid.width), Y(f.y * lid.height), f, i); }); const f = z.list[z.i]; if (f) zSpot(g, X(f.x * lid.width), Y(f.y * lid.height), f, z.i);
+  z.list.forEach((f, i) => { if (i !== z.i) zSpot(g, X(f.x * lid.width), Y(f.y * lid.height), f, i); }); const f = z.list[z.i]; if (!f) return;
+  if (z.lay) { const p = z.piece, q = f.size * lid.width * z.k / p.body; g.save(); g.translate(X(f.x * lid.width), Y(f.y * lid.height)); g.rotate(-f.deg * Math.PI / 180); g.scale(q, q); g.shadowColor = '#000b'; g.shadowBlur = 9 * r; g.drawImage(p.c, -p.x, -p.y); g.restore(); }
+  zSpot(g, X(f.x * lid.width), Y(f.y * lid.height), f, z.i);
 }
 function zSpot(g, x, y, f, i) { // frame of one piece, with its number at the corner so that it covers nothing
   const h = f.size * lid.width * z.k * .62, on = i === z.i; g.save(); g.translate(x, y); g.lineWidth = on ? 6 : 4; g.strokeStyle = '#16264d'; g.strokeRect(-h, -h, 2 * h, 2 * h); g.lineWidth = on ? 3 : 1.5; g.strokeStyle = on ? '#ffb03b' : '#fff'; g.strokeRect(-h, -h, 2 * h, 2 * h);
@@ -442,10 +467,11 @@ function zAt(k, px, py) { const b = $('view').getBoundingClientRect(), dx = px -
 function zGo(i) { z.i = i; const f = z.list[i], b = $('view').getBoundingClientRect(); z.x = f.x * lid.width; z.y = f.y * lid.height; z.k = Math.min(b.width, b.height) / (f.size * lid.width * 5); for (const x of $('zSpots').children) x.classList.toggle('on', +x.dataset.z === i); if (z.list === found) pick(i); zDraw(); }
 function zOpen(at) { // at: number of a spot, or null for the whole picture
   const list = $('result').hidden ? [] : found, size = list[0]?.size || Math.sqrt(lid.width * lid.height / pieces) / lid.width; $('zoom').showModal(); const b = $('view').getBoundingClientRect();
-  z = { list, i: -1, x: lid.width / 2, y: lid.height / 2, k: 0, most: Math.min(b.width, b.height) / (size * lid.width * 1.5) }; fingers.clear(); $('zMine').hidden = !list.length; if (list.length) $('zPiece').getContext('2d').drawImage($('cp'), 0, 0);
+  z = { list, i: -1, x: lid.width / 2, y: lid.height / 2, k: 0, most: Math.min(b.width, b.height) / (size * lid.width * 1.5) }; fingers.clear(); if (list.length) z.piece = loose(); $('zLay').hidden = $('zMine').hidden = !list.length; $('zLay').textContent = 'Lay piece in'; $('zLay').classList.remove('on'); $('zLay').setAttribute('aria-pressed', 'false'); if (list.length) $('zPiece').getContext('2d').drawImage($('cp'), 0, 0);
   $('zSpots').innerHTML = list.map((f, i) => `<button data-z="${i}" aria-label="Go to spot ${i + 1}">${i + 1}</button>`).join(''); if (at !== null && list[at]) zGo(at); else zDraw();
 }
 $('clBtn').onclick = () => zOpen(sel); $('lid').onclick = () => zOpen(null); $('zClose').onclick = () => $('zoom').close(); $('zoom').onclose = () => { z = null; fingers.clear(); };
+$('zLay').onclick = () => { z.lay = !z.lay; if (z.i < 0) zGo(sel); $('zLay').textContent = z.lay ? 'Take piece out' : 'Lay piece in'; $('zLay').classList.toggle('on', z.lay); $('zLay').setAttribute('aria-pressed', z.lay); zDraw(); };
 $('zSpots').onclick = e => { const b = e.target.closest('[data-z]'); if (b) zGo(+b.dataset.z); };
 const zStep = q => { const b = $('view').getBoundingClientRect(); zAt(z.k * q, b.left + b.width / 2, b.top + b.height / 2); }; $('zIn').onclick = () => zStep(1.6); $('zOut').onclick = () => zStep(1 / 1.6);
 $('view').onwheel = e => { e.preventDefault(); zAt(z.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); };
