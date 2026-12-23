@@ -37,11 +37,19 @@ header button{min-height:44px;padding:8px 14px;font-size:16px}
 .pin.on{z-index:2}.pin.on i{width:34px;height:34px;background:var(--hot);color:var(--on);border-color:var(--on);box-shadow:0 0 0 3px #fff;font-size:18px}
 </style>
 <header><h1>Piece finder</h1><button id="lidBtn" hidden>Change puzzle</button></header>
+<style>
+#live{position:relative;width:min(100%,44vh);aspect-ratio:1;margin:0 auto;background:#000;overflow:hidden}
+#live video,#live canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#live::after{content:"";position:absolute;inset:22%;border:2px dashed #ffffffb0;border-radius:18px;pointer-events:none}#live.has::after{display:none}
+#hint{padding:10px 16px;background:var(--deep);text-align:center;font-weight:700;min-height:46px}
+#liveOff{position:absolute;right:8px;top:8px;z-index:1;background:#16264de6;min-height:44px;padding:8px 14px;font-size:16px}
+</style>
 <section id="home" hidden>
+  <div id="cam" hidden><div id="live"><video id="vid" playsinline muted></video><canvas id="mark" width="480" height="480"></canvas><button id="liveOff">Stop</button></div><p id="hint" role="status"></p></div>
   <div id="map"><canvas id="lid" width="2400" height="1700" role="img" aria-label="Puzzle picture"></canvas><div id="pins"></div></div>
   <div class="in" id="start">
-    <label class="btn main" style="width:100%">Photograph a piece<input type="file" id="pieceFile" accept="image/*" capture="environment"></label>
-    <div class="row" style="margin-top:10px"><label class="btn">Choose a photo<input type="file" id="pieceFile2" accept="image/*"></label></div>
+    <button class="main" id="liveOn" style="width:100%">Find pieces with the live camera</button>
+    <div class="row" style="margin-top:10px"><label class="btn">Take a photo<input type="file" id="pieceFile" accept="image/*" capture="environment"></label><label class="btn">Choose a photo<input type="file" id="pieceFile2" accept="image/*"></label></div>
     <p class="soft" id="tip" style="margin-top:14px">Lay the piece flat on plain, dark cloth, picture side up. Get close, avoid reflections.</p>
     <p id="glare" style="margin-top:10px;color:var(--hot)" hidden>This puzzle picture has bright reflections. Pieces from those areas can't be found.</p>
   </div>
@@ -324,16 +332,64 @@ $('stage').onclick = async e => {
   const cx = Math.round(seg.cx - seg.r), cy = Math.round(seg.cy - seg.r); g.drawImage(photo, 0, 0); g.drawImage(t, cx, cy, q * seg.n, q * seg.n); g.strokeStyle = '#ffb03b'; g.lineWidth = 5; g.strokeRect(cx, cy, q * seg.n, q * seg.n);
   $('bar').hidden = false; const bar = $('bar').firstChild; bar.style.width = 0; say('Searching the puzzle picture', '');
   try {
-    await ready; await Promise.all(workers.map(w => ask(w, { seg })));
-    const jobs = Core.jobs(seg), all = jobs.length, c = []; let done = 0;
-    await Promise.all(workers.map(async w => { while (jobs.length && mine === run) { c.push(...await ask(w, { job: jobs.shift() })); bar.style.width = ++done / all * 100 + '%'; } }));
-    if (mine === run) { const f = await ask(workers[0], { cands: c }); if (mine === run) { found = f; results(); } }
+    const f = await search(p => bar.style.width = p * 100 + '%', () => mine === run); if (f) { found = f; results(); }
   } catch (x) { say('The search stopped', 'Reload the page and try again. ' + (x.message || '')); }
   busy = false;
 };
+async function search(progress, on) { // looks for seg on the lid; null when on() turns false meanwhile
+  await ready; await Promise.all(workers.map(w => ask(w, { seg })));
+  const jobs = Core.jobs(seg), all = jobs.length, c = []; let done = 0;
+  await Promise.all(workers.map(async w => { while (jobs.length && on()) { c.push(...await ask(w, { job: jobs.shift() })); progress(++done / all); } }));
+  if (!on()) return null; const f = await ask(workers[0], { cands: c }); return on() ? f : null;
+}
+const sure = f => f[0].score >= .5 && f[0].score - (f[1]?.score ?? 0) > .05;
+
+/* ---- live camera: waits for a still piece, finds it, starts again when another piece lies there ---- */
+let cam = null, lock = null;
+const hint = t => { if ($('hint').textContent !== t) $('hint').textContent = t; };
+function grab(n) { // middle square of the camera picture, as shown on screen
+  const v = $('vid'), q = Math.min(v.videoWidth, v.videoHeight), c = document.createElement('canvas'); c.width = c.height = Math.min(n, q); const g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high'; g.drawImage(v, (v.videoWidth - q) / 2, (v.videoHeight - q) / 2, q, q, 0, 0, c.width, c.width); return c;
+}
+function cutOut(c) { // the piece in the middle, with position and size relative to the picture and its average colour
+  const s = Core.segment(Core.toLab(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height), c.width / 2, c.height / 2); if (!s) return null;
+  const m = [0, 0, 0]; let n = 0; for (let p = 0; p < s.mk.length; p++) if (s.inner[p]) { n++; for (let k = 0; k < 3; k++) m[k] += s.c.d[p * 3 + k]; }
+  return { s, x: s.mx / c.width, y: s.my / c.width, size: s.body * 2 * s.r / s.n / c.width, mean: m.map(v => v / n), w: c.width };
+}
+function outline(o) {
+  const c = $('mark'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); $('live').classList.toggle('has', !!o); if (!o) return;
+  const { s } = o, k = c.width / o.w, q = 2 * s.r / s.n * k, X = (s.cx - s.r) * k, Y = (s.cy - s.r) * k; g.fillStyle = '#ffb03b';
+  for (let y = 1; y < s.n - 1; y++) for (let x = 1; x < s.n - 1; x++) { const p = y * s.n + x; if (s.mk[p] && !(s.mk[p - 1] && s.mk[p + 1] && s.mk[p - s.n] && s.mk[p + s.n])) g.fillRect(X + x * q - 1, Y + y * q - 1, q + 2, q + 2); }
+}
+const still = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < .03 && Math.abs(a.size / b.size - 1) < .08, same = (a, b) => Math.hypot(...a.mean.map((v, i) => v - b.mean[i])) < 7;
+async function liveOn() {
+  if (cam) return; let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }); }
+  catch (e) { $('tip').textContent = e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this page in your browser, or take a photo instead.' : 'No camera could be opened here. Take or choose a photo instead.'; return; }
+  if (cam || $('home').hidden) return st.getTracks().forEach(t => t.stop());
+  const me = cam = { st }, on = () => cam === me, wait = ms => new Promise(r => setTimeout(r, ms)); run++; $('vid').srcObject = st; $('cam').hidden = false; $('start').hidden = $('result').hidden = true; $('pins').innerHTML = ''; scrollTo(0, 0);
+  st.getVideoTracks()[0].onended = () => { if (on()) liveOff(); }; await $('vid').play().catch(() => {}); navigator.wakeLock?.request('screen').then(l => on() ? lock = l : l.release(), () => {});
+  let last = null, done = null, gone = 0, tries = 0; hint('Lay one piece in the frame, on plain dark cloth');
+  while (on()) {
+    await wait(150); if (!on()) return; if (document.hidden || !$('vid').videoWidth) { last = null; continue; }
+    const o = cutOut(grab(360)); outline(o);
+    if (!o) { last = null; if (++gone > 2 && done) { done = null; tries = 0; hint('Next piece: lay it in the frame'); } continue; }
+    gone = 0; const calm = last && still(o, last); last = o;
+    if (done && !same(o, done)) { done = null; tries = 0; }
+    if (done && (tries >= 3 || sure(found))) continue; // this piece is finished
+    if (!calm) { if (!done) hint('Hold still'); continue; }
+    const c = grab(1000), fine = cutOut(c); if (!fine) continue;
+    const keep = [seg, photo]; seg = fine.s; const f = await search(p => { if (!done) hint(`Searching ${Math.round(p * 100)} %`); }, on).catch(() => null); if (!on()) return;
+    if (!f) { [seg, photo] = keep; hint('The search stopped. Reload the page and try again.'); await wait(1500); continue; }
+    tries++; if (done && f[0].score <= found[0].score) { [seg, photo] = keep; } else { found = f; photo = c; results(); }
+    done = o; last = null; hint(sure(found) ? 'Found. Lay down the next piece' : tries < 3 ? 'Not sure yet, looking again' : 'Not certain. Compare the spots, or turn the piece a little');
+  }
+}
+function liveOff() { const c = cam; cam = null; if (!c) return; run++; c.st.getTracks().forEach(t => t.stop()); $('vid').srcObject = null; lock?.release().catch(() => {}); lock = null; outline(null); $('cam').hidden = true; $('start').hidden = false; }
+$('liveOn').onclick = liveOn; $('liveOff').onclick = liveOff; $('liveOn').hidden = !navigator.mediaDevices?.getUserMedia; addEventListener('pagehide', liveOff);
 function results() {
-  show('home'); $('result').hidden = false; $('start').after($('result')); $('map').after($('result'));
-  const [a, b] = found, clear = a.score >= .5 && a.score - (b?.score ?? 0) > .05;
+  if (!cam) show('home'); $('result').hidden = false; $('start').after($('result')); $('map').after($('result'));
+  const [a] = found, clear = sure(found);
   $('verdict').textContent = clear ? 'It most likely goes here' : a.score >= .5 ? 'Several spots fit. Compare them' : 'Not sure about this one';
   $('verdict').dataset.weak = a.score < .5 ? 'Weak matches only. The piece may come from a plain area, or this picture may be too small or differ from your puzzle. ' : '';
   $('pins').innerHTML = found.map((f, i) => `<button class="pin" data-i="${i}" style="left:${f.x * 100}%;top:${f.y * 100}%" aria-label="Spot ${i + 1}"><i>${i + 1}</i></button>`).join('');
@@ -352,7 +408,7 @@ function pick(i) {
 for (const id of ['pins', 'alts']) $(id).onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); };
 
 /* ---- setting the puzzle picture ---- */
-$('lidBtn').onclick = () => show('lidPick'); $('lidBack').onclick = () => show('home'); $('cancel').onclick = () => { const back = mode === 'lid' ? 'lidPick' : 'home'; mode = ''; run++; document.querySelectorAll('.h').forEach(h => h.remove()); $('result').hidden = true; $('pins').innerHTML = ''; show(back); };
+$('lidBtn').onclick = () => { liveOff(); show('lidPick'); }; $('lidBack').onclick = () => show('home'); $('cancel').onclick = () => { const back = mode === 'lid' ? 'lidPick' : 'home'; mode = ''; run++; document.querySelectorAll('.h').forEach(h => h.remove()); $('result').hidden = true; $('pins').innerHTML = ''; show(back); };
 async function lidIn(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { trim(await load(f, 3600), [[.1, .1], [.9, .1], [.9, .9], [.1, .9]]); } catch (x) { $('found').textContent = x.message; }
