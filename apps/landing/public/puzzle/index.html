@@ -31,7 +31,7 @@ header{display:flex;align-items:center;gap:12px;padding:12px 16px}
 header h1{font-size:26px;font-weight:800;line-height:1.05;flex:1}
 header button{min-height:44px;padding:8px 14px;font-size:16px}
 #map{position:relative;background:var(--deep);line-height:0;overflow:hidden}
-#lid{width:100%;height:auto;display:block}
+#lid{width:100%;height:auto;display:block;cursor:zoom-in}
 .pin{position:absolute;width:44px;height:44px;margin:-22px;min-height:0;padding:0;border:0;border-radius:50%;font-size:15px;line-height:1}
 .pin i{width:26px;height:26px;border-radius:50%;background:var(--deep);border:2px solid #fff;display:grid;place-items:center;font-style:normal;color:#fff}
 .pin.on{z-index:2}.pin.on i{width:34px;height:34px;background:var(--hot);color:var(--on);border-color:var(--on);box-shadow:0 0 0 3px #fff;font-size:18px}
@@ -57,6 +57,7 @@ header button{min-height:44px;padding:8px 14px;font-size:16px}
   #cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
   figure{margin:0}figure canvas{width:100%;height:auto;aspect-ratio:1;display:block;border-radius:12px;background:var(--deep)}
   figcaption{font-size:15px;color:var(--soft);padding-top:5px}
+  #clBtn{display:block;width:100%;padding:0;border:0;position:relative;overflow:hidden}#clBtn span{position:absolute;right:8px;bottom:8px;background:var(--hot);color:var(--on);border-radius:9px;padding:7px 11px;font-size:15px}
   #alts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px}
   #alts button{padding:0;border:3px solid transparent;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:1;min-height:44px}
   #alts canvas{width:100%;height:100%;display:block}
@@ -65,10 +66,25 @@ header button{min-height:44px;padding:8px 14px;font-size:16px}
   </style>
   <div class="in" id="result" hidden>
     <h2 id="verdict"></h2><p class="soft" id="where" style="margin-top:4px"></p>
-    <div id="cmp"><figure><canvas id="cp" width="420" height="420"></canvas><figcaption>Your piece, turned the right way</figcaption></figure><figure><canvas id="cl" width="420" height="420"></canvas><figcaption>That spot in the picture</figcaption></figure></div>
+    <div id="cmp"><figure><canvas id="cp" width="420" height="420"></canvas><figcaption>Your piece, turned the right way</figcaption></figure><figure><button id="clBtn" aria-label="Zoom in on that spot"><canvas id="cl" width="420" height="420"></canvas><span>Zoom in</span></button><figcaption>That spot in the picture</figcaption></figure></div>
     <div id="alts"></div>
   </div>
 </section>
+<style>
+html:has(#zoom[open]){overflow:hidden}
+#zoom{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--deep);color:#fff;overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#zoom button{background:#16264de6;min-width:48px;padding:8px 14px}#zoom button.on{background:var(--hot);color:var(--on);border-color:var(--hot)}
+#zClose{position:absolute;right:12px;top:12px}#zMine{position:absolute;left:12px;top:12px;width:min(30vw,170px);pointer-events:none}#zMine canvas{border:2px solid #fff}#zMine figcaption{color:#fff;background:#16264de6;border-radius:8px;padding:3px 8px;margin-top:4px;text-align:center}
+#zStep{position:absolute;right:12px;bottom:84px;display:grid;gap:8px}#zStep button{font-size:24px;padding:4px}
+#zSpots{position:absolute;left:0;right:0;bottom:16px;display:flex;gap:6px;justify-content:center;pointer-events:none}#zSpots button{pointer-events:auto}
+#zoom #zSpots button{min-width:44px;padding:8px 0}
+</style>
+<dialog id="zoom" aria-label="Puzzle picture, zoomed in">
+  <canvas id="view" tabindex="0" role="img" aria-label="Puzzle picture. Drag to move, pinch or scroll to zoom."></canvas>
+  <figure id="zMine"><canvas id="zPiece" width="420" height="420"></canvas><figcaption>Your piece</figcaption></figure><button id="zClose">Close</button>
+  <div id="zStep"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button></div><div id="zSpots"></div>
+</dialog>
 <style>
 #stage{position:relative;background:#000;line-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage canvas{width:100%;height:auto;display:block}
@@ -279,7 +295,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 </script>
 <script>
 {
-const $ = i => document.getElementById(i), lid = $('lid'), LW = 2400;
+const $ = i => document.getElementById(i), lid = $('lid'), LW = 2400, FINE = 3600;
 let pieces = 3000, workers = [], ready = null, photo = null, photoLab = null, seg = null, found = [], sel = 0, mode = '', run = 0, hasLid = false, corners = [], busy = false;
 
 /* ---- saved lid (this browser only) ---- */
@@ -296,9 +312,10 @@ let P, seg; onmessage = e => { const m = e.data; let r = 1;
   postMessage(r); };`;
 function ask(w, m) { const go = () => new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = no; w.postMessage(m); }); return w.q = (w.q || Promise.resolve()).then(go, go); } // one request at a time per worker
 function setLid() {
-  const c = lid.getContext('2d', { willReadFrequently: true }), lab = Core.toLab(c.getImageData(0, 0, lid.width, lid.height).data, lid.width, lid.height);
+  const k = LW / Math.max(lid.width, lid.height); let m = lid; if (k < 1) { m = document.createElement('canvas'); m.width = Math.round(lid.width * k); m.height = Math.round(lid.height * k); const x = m.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(lid, 0, 0, m.width, m.height); } // the search needs less detail than zooming in
+  const lab = Core.toLab(m.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, m.width, m.height).data, m.width, m.height);
   const s = Core.resize(lab, 240, Math.round(240 * lid.height / lid.width)); let g = 0; for (let i = 0; i < s.d.length; i += 3) if (s.d[i] > 93) g++; $('glare').hidden = g / (s.w * s.h) < .003;
-  const small = Core.resize(lab, Math.min(lid.width, Math.round(18.5 * Math.sqrt(pieces * lid.width / lid.height))), Math.round(Math.min(lid.width, Math.round(18.5 * Math.sqrt(pieces * lid.width / lid.height))) * lid.height / lid.width));
+  const sw = Math.min(m.width, Math.round(18.5 * Math.sqrt(pieces * m.width / m.height))), small = Core.resize(lab, sw, Math.round(sw * m.height / m.width));
   if (!workers.length) { const u = URL.createObjectURL(new Blob([wsrc], { type: 'text/javascript' })); for (let i = 0; i < Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)); i++) workers.push(new Worker(u)); }
   ready = Promise.all(workers.map(w => ask(w, { lid: small, pieces }))); ready.catch(() => {});
 }
@@ -371,7 +388,7 @@ async function liveOn() {
   st.getVideoTracks()[0].onended = () => { if (on()) liveOff(); }; await $('vid').play().catch(() => {}); navigator.wakeLock?.request('screen').then(l => on() ? lock = l : l.release(), () => {});
   let last = null, done = null, gone = 0, tries = 0; hint('Lay one piece in the frame, on plain dark cloth');
   while (on()) {
-    await wait(150); if (!on()) return; if (document.hidden || !$('vid').videoWidth) { last = null; continue; }
+    await wait(150); if (!on()) return; if (document.hidden || $('zoom').open || !$('vid').videoWidth) { last = null; continue; }
     const o = cutOut(grab(360)); outline(o);
     if (!o) { last = null; if (++gone > 2 && done) { done = null; tries = 0; hint('Next piece: lay it in the frame'); } continue; }
     gone = 0; const calm = last && still(o, last); last = o;
@@ -406,6 +423,42 @@ function pick(i) {
   $('where').textContent = $('verdict').dataset.weak + `Spot ${i + 1}: about piece ${Math.ceil(f.x * cols)} from the left and ${Math.ceil(f.y * rows)} from the top.`;
 }
 for (const id of ['pins', 'alts']) $(id).onclick = e => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); };
+
+/* ---- zoom view: z.x, z.y is the lid point in the middle, z.k the screen pixels per lid pixel ---- */
+let z = null; const fingers = new Map();
+function zDraw() {
+  if (!z) return; const v = $('view'), b = v.getBoundingClientRect(), r = Math.min(3, devicePixelRatio || 1); if (!b.width) return;
+  const least = Math.min(b.width / lid.width, b.height / lid.height); z.k = Math.max(least, Math.min(z.most, z.k));
+  for (const [a, n, l] of [['x', b.width, lid.width], ['y', b.height, lid.height]]) { const h = n / 2 / z.k; z[a] = 2 * h >= l ? l / 2 : Math.max(h * .5, Math.min(l - h * .5, z[a])); }
+  if (v.width !== Math.round(b.width * r) || v.height !== Math.round(b.height * r)) { v.width = Math.round(b.width * r); v.height = Math.round(b.height * r); }
+  const g = v.getContext('2d'), X = p => (p - z.x) * z.k + b.width / 2, Y = p => (p - z.y) * z.k + b.height / 2; g.setTransform(r, 0, 0, r, 0, 0); g.imageSmoothingQuality = 'high'; g.fillStyle = '#16264d'; g.fillRect(0, 0, b.width, b.height); g.drawImage(lid, X(0), Y(0), lid.width * z.k, lid.height * z.k);
+  z.list.forEach((f, i) => { if (i !== z.i) zSpot(g, X(f.x * lid.width), Y(f.y * lid.height), f, i); }); const f = z.list[z.i]; if (f) zSpot(g, X(f.x * lid.width), Y(f.y * lid.height), f, z.i);
+}
+function zSpot(g, x, y, f, i) { // frame of one piece, with its number at the corner so that it covers nothing
+  const h = f.size * lid.width * z.k * .62, on = i === z.i; g.save(); g.translate(x, y); g.lineWidth = on ? 6 : 4; g.strokeStyle = '#16264d'; g.strokeRect(-h, -h, 2 * h, 2 * h); g.lineWidth = on ? 3 : 1.5; g.strokeStyle = on ? '#ffb03b' : '#fff'; g.strokeRect(-h, -h, 2 * h, 2 * h);
+  g.beginPath(); g.arc(-h, -h, 14, 0, 7); g.fillStyle = on ? '#ffb03b' : '#16264d'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = on ? '#231400' : '#fff'; g.font = '700 16px "Alegreya Sans",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, -h, -h + 1); g.restore();
+}
+function zAt(k, px, py) { const b = $('view').getBoundingClientRect(), dx = px - b.left - b.width / 2, dy = py - b.top - b.height / 2, old = z.k, least = Math.min(b.width / lid.width, b.height / lid.height); k = Math.max(least, Math.min(z.most, k)); z.x += dx / old - dx / k; z.y += dy / old - dy / k; z.k = k; zDraw(); } // the point under the fingers stays there
+function zGo(i) { z.i = i; const f = z.list[i], b = $('view').getBoundingClientRect(); z.x = f.x * lid.width; z.y = f.y * lid.height; z.k = Math.min(b.width, b.height) / (f.size * lid.width * 5); for (const x of $('zSpots').children) x.classList.toggle('on', +x.dataset.z === i); if (z.list === found) pick(i); zDraw(); }
+function zOpen(at) { // at: number of a spot, or null for the whole picture
+  const list = $('result').hidden ? [] : found, size = list[0]?.size || Math.sqrt(lid.width * lid.height / pieces) / lid.width; $('zoom').showModal(); const b = $('view').getBoundingClientRect();
+  z = { list, i: -1, x: lid.width / 2, y: lid.height / 2, k: 0, most: Math.min(b.width, b.height) / (size * lid.width * 1.5) }; fingers.clear(); $('zMine').hidden = !list.length; if (list.length) $('zPiece').getContext('2d').drawImage($('cp'), 0, 0);
+  $('zSpots').innerHTML = list.map((f, i) => `<button data-z="${i}" aria-label="Go to spot ${i + 1}">${i + 1}</button>`).join(''); if (at !== null && list[at]) zGo(at); else zDraw();
+}
+$('clBtn').onclick = () => zOpen(sel); $('lid').onclick = () => zOpen(null); $('zClose').onclick = () => $('zoom').close(); $('zoom').onclose = () => { z = null; fingers.clear(); };
+$('zSpots').onclick = e => { const b = e.target.closest('[data-z]'); if (b) zGo(+b.dataset.z); };
+const zStep = q => { const b = $('view').getBoundingClientRect(); zAt(z.k * q, b.left + b.width / 2, b.top + b.height / 2); }; $('zIn').onclick = () => zStep(1.6); $('zOut').onclick = () => zStep(1 / 1.6);
+$('view').onwheel = e => { e.preventDefault(); zAt(z.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); };
+$('view').ondblclick = e => zAt(z.k * 2.2, e.clientX, e.clientY);
+$('view').onkeydown = e => { const d = 60 / z.k, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key]; if (m) { z.x += m[0]; z.y += m[1]; zDraw(); } else if (e.key === '+' || e.key === '=') zStep(1.6); else if (e.key === '-') zStep(1 / 1.6); else return; e.preventDefault(); };
+$('view').onpointerdown = e => { try { $('view').setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, [e.clientX, e.clientY]); };
+$('view').onpointermove = e => {
+  const was = fingers.get(e.pointerId); if (!was || !z) return; const now = [e.clientX, e.clientY], other = [...fingers].find(([id]) => id !== e.pointerId)?.[1]; fingers.set(e.pointerId, now);
+  if (!other) { z.x -= (now[0] - was[0]) / z.k; z.y -= (now[1] - was[1]) / z.k; return zDraw(); }
+  const mid = a => [(a[0] + other[0]) / 2, (a[1] + other[1]) / 2], far = a => Math.max(20, Math.hypot(a[0] - other[0], a[1] - other[1])), [m0, m1] = [mid(was), mid(now)];
+  z.x -= (m1[0] - m0[0]) / z.k; z.y -= (m1[1] - m0[1]) / z.k; zAt(z.k * far(now) / far(was), ...m1);
+};
+$('view').onpointerup = $('view').onpointercancel = e => fingers.delete(e.pointerId); addEventListener('resize', zDraw);
 
 /* ---- setting the puzzle picture ---- */
 $('lidBtn').onclick = () => { liveOff(); show('lidPick'); }; $('lidBack').onclick = () => show('home'); $('cancel').onclick = () => { const back = mode === 'lid' ? 'lidPick' : 'home'; mode = ''; run++; document.querySelectorAll('.h').forEach(h => h.remove()); $('result').hidden = true; $('pins').innerHTML = ''; show(back); };
@@ -499,7 +552,7 @@ $('ok').onclick = async () => {
   say('Preparing the picture', ''); await new Promise(r => setTimeout(r, 30));
   const q = corners.map(c => [c[0] * photo.width, c[1] * photo.height]), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), ar = (d(q[0], q[1]) + d(q[3], q[2])) / (d(q[0], q[3]) + d(q[1], q[2]));
   if (!(ar > .2 && ar < 5)) return say('Check the corners', 'They should form a rectangle around the picture.');
-  const W = Math.round(ar >= 1 ? LW : LW * ar), H = Math.round(W / ar), [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
+  const long = Math.max(LW, Math.min(FINE, Math.round(Math.max(d(q[0], q[1]), d(q[1], q[2]))))), W = Math.round(ar >= 1 ? long : long * ar), H = Math.round(W / ar), [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q;
   const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3, D = dx1 * dy2 - dx2 * dy1, g = (sx * dy2 - dx2 * sy) / D, h = (dx1 * sy - sx * dy1) / D;
   const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = y1 - y0 + g * y1, e = y3 - y0 + h * y3, S = photo.getContext('2d').getImageData(0, 0, photo.width, photo.height).data, O = new ImageData(W, H), w = photo.width;
   for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) { const u = (x + .5) / W, v = (y + .5) / H, z = g * u + h * v + 1, X = Math.max(0, Math.min(w - 1.01, (a * u + b * v + x0) / z - .5)), Y = Math.max(0, Math.min(photo.height - 1.01, (c * u + e * v + y0) / z - .5)), i = X | 0, j = Y | 0, s = X - i, t = Y - j, p = (j * w + i) * 4;
