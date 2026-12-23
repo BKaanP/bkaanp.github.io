@@ -128,17 +128,19 @@ async function shopPictures(p: Page): Promise<Picture[]> {
   } catch { return [] }
 }
 
-async function artworkPictures(name: string): Promise<Picture[]> {
+/** null when Wikimedia did not answer properly, for example because its search is too busy */
+async function artworkPictures(name: string): Promise<Picture[] | null> {
   if (!name) return []
   try {
     const u = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrlimit: '10', gsrsearch: name + ' filetype:bitmap', prop: 'imageinfo', iiprop: 'url|size|mime', iiurlwidth: '2560' })
     const res = await fetch(u, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(8000) })
-    const d = await res.json() as { query?: { pages?: Record<string, { index: number; title: string; imageinfo?: { thumburl: string; descriptionurl: string; width: number; mime: string }[] }> } }
+    const d = await res.json() as { error?: unknown; query?: { pages?: Record<string, { index: number; title: string; imageinfo?: { thumburl: string; descriptionurl: string; width: number; mime: string }[] }> } }
+    if (!res.ok || d.error) return null
     return Object.values(d.query?.pages ?? {}).sort((a, b) => a.index - b.index).flatMap(p => {
       const i = p.imageinfo?.[0]
       return i && i.width >= 1500 && i.mime === 'image/jpeg' ? [{ image: i.thumburl, page: i.descriptionurl, title: p.title.replace(/^File:|\.\w+$/g, ''), kind: 'artwork' as const }] : []
     }).slice(0, 4)
-  } catch { return [] }
+  } catch { return null }
 }
 
 export async function puzzleRoute(request: Request, env: PuzzleEnv, ctx: ExecutionContext, cors: Record<string, string>, originAllowed: boolean): Promise<Response> {
@@ -164,7 +166,7 @@ export async function puzzleRoute(request: Request, env: PuzzleEnv, ctx: Executi
   if (q.length < 3) return json({ error: 'name' }, 400, cors)
 
   // The same name costs one search a week, not one per visitor
-  const cache = await caches.open('puzzle-search'), key = new Request(`https://cache.puzzle/v1?q=${encodeURIComponent(q.toLowerCase())}`)
+  const cache = await caches.open('puzzle-search'), key = new Request(`https://cache.puzzle/v2?q=${encodeURIComponent(q.toLowerCase())}`)
   const hit = await cache.match(key)
   if (hit) return json(await hit.json(), 200, cors)
   if (env.SEARCH_LIMIT && !(await env.SEARCH_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return json({ error: 'limit' }, 429, cors)
@@ -173,8 +175,9 @@ export async function puzzleRoute(request: Request, env: PuzzleEnv, ctx: Executi
   try { a = await askClaude(q, env) } catch (e) { console.error('puzzle search', e); return json({ error: 'search' }, 502, cors) }
   const [shops, art] = await Promise.all([Promise.all(a.pages.map(shopPictures)), artworkPictures(a.artwork)])
   const first = shops.map(s => s.slice(0, 1)).flat(), rest = shops.map(s => s.slice(1)).flat(), seen = new Set<string>()
-  const pictures = [...first, ...art, ...rest].filter(p => { const k = p.image.replace(/[?#].*$/, ''); return !seen.has(k) && !!seen.add(k) }).slice(0, MAX_PICTURES)
+  const pictures = [...first, ...(art ?? []), ...rest].filter(p => { const k = p.image.replace(/[?#].*$/, ''); return !seen.has(k) && !!seen.add(k) }).slice(0, MAX_PICTURES)
   const out = { title: a.title, pieces: a.pieces, pictures: await Promise.all(pictures.map(async p => ({ ...p, image: `/puzzle/image?u=${encodeURIComponent(p.image)}&s=${await sign(p.image, env.ANTHROPIC_API_KEY)}` }))) }
-  if (pictures.length) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=604800' } })))
+  // Without Wikimedia's answer the result is incomplete: keep it for ten minutes only, not a week
+  if (pictures.length) ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': `max-age=${art ? 604800 : 600}` } })))
   return json(out, 200, cors)
 }

@@ -85,6 +85,7 @@ header button{min-height:44px;padding:8px 14px;font-size:16px}
 #hits img{width:100%;aspect-ratio:4/3;object-fit:contain;background:#fff;display:block}
 #hits span{display:block;padding:8px 10px 0;overflow-wrap:anywhere}#hits small{display:block;padding:2px 10px 10px;font-size:14px;color:var(--soft)}
 #hits .low{color:var(--hot)}
+#hits .best{border-color:var(--hot);box-shadow:0 0 0 2px var(--hot)}#hits b{display:block;background:var(--hot);color:var(--on);padding:5px 10px;font-weight:700}
 </style>
 <section id="lidPick" class="in">
   <h2>Which puzzle are you doing?</h2><p class="soft" style="margin:6px 0 14px">Brand, picture and number of pieces work best. AI then looks for pictures of it online.</p>
@@ -380,15 +381,23 @@ $('find').onsubmit = async e => {
     const res = await fetch(API + '/puzzle/search?q=' + encodeURIComponent(q)), d = await res.json().catch(() => ({}));
     if (!res.ok) throw Error(res.status === 429 ? 'Too many searches at once. Try again in a minute.' : 'The search is not available right now. Try again later or use your own picture.');
     if (d.pieces) pieces = d.pieces; else { const m = q.match(/\b(\d{2,5})\b/); if (m && +m[1] >= 20 && +m[1] <= 20000) pieces = +m[1]; }
-    let n = 0; out.textContent = 'Loading pictures of ' + d.title;
+    const got = []; out.textContent = 'Loading pictures of ' + d.title;
     await Promise.all(d.pictures.map(async p => { try {
       const r = await fetch(API + p.image); if (!r.ok) return; const b = await r.blob(), u = URL.createObjectURL(b), im = new Image(); im.src = u; await im.decode();
-      if (mine !== look || Math.min(im.naturalWidth, im.naturalHeight) < 350) return URL.revokeObjectURL(u); urls.push(u); n++;
-      const w = im.naturalWidth, h = im.naturalHeight, px = Math.sqrt(w * h / pieces), low = px < 15, x = document.createElement('button'), s = document.createElement('span'), t = document.createElement('small');
-      im.alt = ''; s.textContent = p.title.slice(0, 80); t.textContent = (p.kind === 'artwork' ? 'Artwork scan, edges may differ' : new URL(p.page).hostname.replace(/^www\./, '')) + (low ? ' · too small for good matches' : px < 24 ? ' · small, less exact' : ''); t.className = low ? 'low' : '';
-      x.append(im, s, t); x.dataset.px = low ? 0 : 1; x.onclick = async () => trim(await load(b, 3600), border(await load(b, 400))); const first = low ? null : [...$('hits').children].find(c => c.dataset.px === '0'); $('hits').insertBefore(x, first || null);
+      if (mine !== look || Math.min(im.naturalWidth, im.naturalHeight) < 350) return URL.revokeObjectURL(u);
+      // Size of the picture inside its plain border. Four times as wide as high is a shop banner, not a puzzle
+      const cut = border(await load(b, 400)), w = Math.round(im.naturalWidth * (cut[2][0] - cut[0][0])), h = Math.round(im.naturalHeight * (cut[2][1] - cut[0][1]));
+      if (mine !== look || Math.max(w / h, h / w) > 4) return URL.revokeObjectURL(u); urls.push(u);
+      const px = Math.sqrt(w * h / pieces), low = px < 15, x = document.createElement('button'), s = document.createElement('span'), t = document.createElement('small');
+      im.alt = ''; s.textContent = p.title.slice(0, 80); t.textContent = (p.kind === 'artwork' ? 'Artwork scan, edges may differ' : new URL(p.page).hostname.replace(/^www\./, '')) + ` · ${w} × ${h}` + (low ? ' · too small for good matches' : px < 24 ? ' · small, less exact' : ''); t.className = low ? 'low' : '';
+      x.append(im, s, t); x.onclick = async () => trim(await load(b, 3600), cut.map(c => [...c]));
+      const g = { x, size: w * h, ar: w / h, art: p.kind === 'artwork', low }, next = got.filter(o => o.size < g.size).sort((a, b) => b.size - a.size)[0]; got.push(g); $('hits').insertBefore(x, next?.x || null);
     } catch {} }));
-    if (mine === look) out.textContent = n ? 'Tap the picture that matches your box: ' + d.title : 'No usable picture found. Add the brand and number of pieces, or use your own picture.';
+    if (mine !== look) return;
+    // Highlight the largest one. An artwork scan only counts if it has the shape of a shop picture, otherwise it may be a detail
+    const shops = got.filter(g => !g.art), best = got.filter(g => !g.low && (!g.art || !shops.length || shops.some(s => Math.abs(s.ar / g.ar - 1) < .08))).sort((a, b) => b.size - a.size)[0];
+    if (best) { const m = document.createElement('b'); m.textContent = 'Highest resolution'; best.x.classList.add('best'); best.x.prepend(m); $('hits').prepend(best.x); }
+    out.textContent = got.length ? 'Tap the picture that matches your box: ' + d.title : 'No usable picture found. Add the brand and number of pieces, or use your own picture.';
   } catch (x) { if (mine === look) out.textContent = x instanceof TypeError ? 'The search could not be reached. Check your connection or use your own picture.' : x.message; }
   if (mine === look) $('go').disabled = false;
 };
